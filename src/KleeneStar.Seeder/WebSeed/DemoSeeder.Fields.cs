@@ -13,6 +13,8 @@ namespace KleeneStar.Seeder
     /// </summary>
     public static partial class DemoSeeder
     {
+        private const string AudiencesFieldName = "Audiences";
+
         /// <summary>
         /// Adds a predefined set of field entities to the specified database context.
         /// </summary>
@@ -38,6 +40,7 @@ namespace KleeneStar.Seeder
 
                 foreach (var template in templates)
                 {
+                    var acceptsMultiple = template.Name == AudiencesFieldName;
                     db.Fields.Add(new Field
                     {
                         Id = Guid.NewGuid(),
@@ -49,7 +52,8 @@ namespace KleeneStar.Seeder
                         Icon = ImageIcon.FromString(template.Icon),
                         ClassId = cls.Id,
                         FieldType = template.Type,
-                        Cardinality = FieldCardinality.Single,
+                        Cardinality = acceptsMultiple ? FieldCardinality.Multiple : FieldCardinality.Single,
+                        CardinalityUnlimited = acceptsMultiple,
                         Options = template.Options is null ? new List<string>() : new List<string>(template.Options),
                         ValidationRules = new List<string>(),
                         DefaultSpec = null,
@@ -116,7 +120,7 @@ namespace KleeneStar.Seeder
                 ("Watchers",       "People assembled from two lists.",          "/kleenestar/assets/icons/field/owner.svg",       FieldType.Move,       ["Support", "Engineering", "Sales", "Management"]),
                 ("Region",         "Region narrowed level by level.",           "/kleenestar/assets/icons/field/service.svg",     FieldType.Cascading,  ["Europe", "America", "Asia"]),
                 ("Confidence",     "Confidence picked from radio buttons.",     "/kleenestar/assets/icons/field/status.svg",      FieldType.Radio,      ["Low", "Medium", "High"]),
-                ("Audiences",      "Groups the entry is relevant for.",         "/kleenestar/assets/icons/field/category.svg",    FieldType.MultiSelection, ["Internal", "Customer", "Partner", "Public"])
+                (AudiencesFieldName, "Groups the entry is relevant for.",       "/kleenestar/assets/icons/field/category.svg",    FieldType.Selection,  ["Internal", "Customer", "Partner", "Public"])
             };
 
             switch (className)
