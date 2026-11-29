@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Seeder
@@ -52,6 +53,13 @@ namespace KleeneStar.Seeder
                         Icon = ImageIcon.FromString(template.Icon),
                         ClassId = cls.Id,
                         FieldType = template.Type,
+                        ReferenceLevels = template.Type == FieldType.CascadingReference
+                            ? JsonSerializer.Serialize(new[]
+                            {
+                                new { name = "Object", source = (string)null },
+                                new { name = "Related object", source = "reference" }
+                            })
+                            : null,
                         Cardinality = acceptsMultiple ? FieldCardinality.Multiple : FieldCardinality.Single,
                         CardinalityUnlimited = acceptsMultiple,
                         Options = template.Options is null ? new List<string>() : new List<string>(template.Options),
@@ -98,6 +106,7 @@ namespace KleeneStar.Seeder
                 ("EstimatedHours", "Estimated effort in hours.",                "/kleenestar/assets/icons/field/period.svg",      FieldType.Number,     null),
                 ("Confidential",   "Whether the entry is confidential.",        "/kleenestar/assets/icons/field/approval.svg",    FieldType.Boolean,    null),
                 ("RelatedItem",    "Reference to a related entry.",             "/kleenestar/assets/icons/field/id.svg",          FieldType.Reference,  null),
+                ("RelatedPath",    "Path to an entry linked through its reference field.", "/kleenestar/assets/icons/field/id.svg", FieldType.CascadingReference, null),
                 ("Attachment",     "Attached file or document.",                "/kleenestar/assets/icons/field/description.svg", FieldType.Attachment, null),
 
                 // one field per remaining field type, so the seeded forms exercise every
