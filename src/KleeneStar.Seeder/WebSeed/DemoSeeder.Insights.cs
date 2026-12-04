@@ -196,339 +196,87 @@ namespace KleeneStar.Seeder
         }
 
         /// <summary>
-        /// Creates a default set of widgets for a given dashboard column.
+        /// Creates the widgets of a seeded dashboard column: the core's widgets
+        /// (<c>kleenestar.core:WebDashboard/Widgets</c>), computed within the insight's objects.
         /// </summary>
+        /// <remarks>
+        /// The ids are derived from the column and the position, so a seeded widget has the same
+        /// id in every installation. The settings are stored as the client writes them: a JSON
+        /// object of texts.
+        /// </remarks>
+        /// <param name="column">The column.</param>
+        /// <returns>The widgets, in their order.</returns>
         private static List<Widget> CreateWidgetsForColumn(DashboardColumn column)
         {
-            var list = new List<Widget>();
+            const string issues = "Kind = \"issue\"";
 
-            string key = column.Name.ToLowerInvariant();
+            (string Name, string Type, string Params)[] widgets = column.Name.ToLowerInvariant() switch
+            {
+                "service health" =>
+                [
+                    ("Progress", "kleenestar_progress", Settings(("wql", issues))),
+                    ("By status", "kleenestar_breakdown", Settings(("wql", issues), ("groupBy", "status")))
+                ],
+                "incident overview" =>
+                [
+                    ("Issues", "kleenestar_count", Settings(("wql", issues), ("label", "Issues"))),
+                    ("Recently changed", "kleenestar_objects", Settings(("wql", issues), ("limit", "6")))
+                ],
+                "support queue" =>
+                [
+                    ("My work", "kleenestar_assigned", Settings(("limit", "6"))),
+                    ("By assignee", "kleenestar_breakdown", Settings(("wql", issues), ("groupBy", "assignee")))
+                ],
+                "build pipelines" =>
+                [
+                    ("Recently changed", "kleenestar_objects", Settings(("limit", "8")))
+                ],
+                "code quality" =>
+                [
+                    ("By class", "kleenestar_breakdown", Settings(("groupBy", "class"))),
+                    ("By status category", "kleenestar_breakdown", Settings(("wql", issues), ("groupBy", "category")))
+                ],
+                "open issues" =>
+                [
+                    ("Progress", "kleenestar_progress", Settings(("wql", issues))),
+                    ("My work", "kleenestar_assigned", Settings(("limit", "6")))
+                ],
+                "budget overview" =>
+                [
+                    ("Objects", "kleenestar_count", Settings(("label", "Objects"))),
+                    ("News", "kleenestar_news", Settings(("limit", "3")))
+                ],
+                "cost centers" =>
+                [
+                    ("By class", "kleenestar_breakdown", Settings(("groupBy", "class")))
+                ],
+                "kpis" =>
+                [
+                    ("Progress", "kleenestar_progress", Settings(("wql", issues))),
+                    ("Recently changed", "kleenestar_objects", Settings(("limit", "5")))
+                ],
+                _ => []
+            };
 
-            // operations/ support
-            if (key.Contains("service health"))
+            return [.. widgets.Select((x, i) => new Widget
             {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("606650E4-66E7-48F2-98C3-25443D719C89"),
-                        Name = "Uptime Overview",
-                        Wql = "SELECT uptime FROM services",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("53606052-FC02-404C-AB0B-852A4CFD3D99"),
-                        Name = "Service Status Map",
-                        Wql = "SELECT status FROM services GROUP BY region",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("CF46A475-ACF7-4695-9A3C-34D8FFD5E78A"),
-                        Name = "Error Rate Trend",
-                        Wql = "SELECT errors FROM metrics TREND 24h",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("A4C2D1A8-DABE-419B-B30C-B306DA4D7F75"),
-                        Name = "Alert Summary",
-                        Wql = "SELECT alerts FROM incidents WHERE active = true",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("8F14E0DD-553A-495D-8B6E-2B6394EFBB79"),
-                        Name = "Latency Distribution",
-                        Wql = "SELECT latency FROM metrics HISTOGRAM",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-            else if (key.Contains("incident"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("59200C46-FFC1-47DC-A640-B38F32479443"),
-                        Name = "Open Incidents",
-                        Wql = "SELECT * FROM incidents WHERE status = 'open'",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("D06F2026-7AB8-4B5A-9CE8-3A414066A076"),
-                        Name = "Severity Breakdown",
-                        Wql = "SELECT severity, COUNT(*) FROM incidents GROUP BY severity",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("435165CE-573A-4E40-A300-F148E6512D3A"),
-                        Name = "MTTR Trend",
-                        Wql = "SELECT mttr FROM incident_metrics TREND 30d",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("BE548047-D5AE-4517-AA8E-23FB5A385F73"),
-                        Name = "Incident Timeline",
-                        Wql = "SELECT timestamp, event FROM incident_events ORDER BY timestamp",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-            else if (key.Contains("support queue"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("D67954B5-96E0-479E-9693-3C522E6264FB"),
-                        Name = "Queue Length",
-                        Wql = "SELECT COUNT(*) FROM tickets WHERE status = 'open'",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("C3AB6783-EC53-4259-A96D-A7BEA9EC6AAD"),
-                        Name = "SLA Breaches",
-                        Wql = "SELECT * FROM tickets WHERE sla_breached = true",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("FA36CA21-B87A-44C0-A6A5-19DB64DDE7AF"),
-                        Name = "Ticket Aging",
-                        Wql = "SELECT age FROM tickets DISTRIBUTION",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("AF498B3A-8009-46F8-A3D7-95189F85E7FC"),
-                        Name = "Agent Load",
-                        Wql = "SELECT agent, COUNT(*) FROM tickets GROUP BY agent",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
+                Id = new Guid(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"{column.Id:N}:widget:{i}"))),
+                Name = x.Name,
+                Type = x.Type,
+                Params = x.Params,
+                Position = i,
+                ColumnId = column.Id
+            })];
+        }
 
-            // engineering/ development
-            else if (key.Contains("build pipeline"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("8C091263-3CA8-46B2-823C-41CA7AC9037F"),
-                        Name = "Pipeline Status",
-                        Wql = "SELECT status FROM pipelines",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("F1294089-97DD-4B39-B130-6A926B41AF0A"),
-                        Name = "Build Duration Trend",
-                        Wql = "SELECT duration FROM builds TREND 14d",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("601F0671-0CD1-4760-8BB3-18A99829E5A2"),
-                        Name = "Failed Builds",
-                        Wql = "SELECT * FROM builds WHERE result = 'failed'",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("1DD87EB8-28EC-4962-98AC-ABAEF0957C38"),
-                        Name = "Deployment Frequency",
-                        Wql = "SELECT deployments FROM devops_metrics TREND 30d",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-            else if (key.Contains("code quality"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("DAB5F044-7939-488A-90DE-E446BAF0DA1E"),
-                        Name = "Static Analysis Score",
-                        Wql = "SELECT score FROM code_quality",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("7BD702F0-36AA-45F9-AB7D-16F1E68E6B79"),
-                        Name = "Hotspots",
-                        Wql = "SELECT file, issues FROM code_hotspots",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("30517205-BD0D-478B-99DD-4C49BBA50374"),
-                        Name = "Test Coverage",
-                        Wql = "SELECT coverage FROM test_metrics",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("E83773BB-DA72-41B5-9B7C-4642DAD61C3A"),
-                        Name = "Technical Debt",
-                        Wql = "SELECT debt FROM quality_metrics",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-            else if (key.Contains("open issues"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("CB001D54-2127-4E6F-856D-7A58D2C844A7"),
-                        Name = "Issue List",
-                        Wql = "SELECT * FROM issues WHERE status = 'open'",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("1F98A9B2-E884-4D21-A20C-3D05FE37DFFA"),
-                        Name = "Issue Aging",
-                        Wql = "SELECT age FROM issues DISTRIBUTION",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("98532183-C741-4EC5-B97E-05BF570DB87B"),
-                        Name = "Labels Breakdown",
-                        Wql = "SELECT label, COUNT(*) FROM issues GROUP BY label",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("18053247-7D3F-4355-972C-F314B8A9F852"),
-                        Name = "Assignee Load",
-                        Wql = "SELECT assignee, COUNT(*) FROM issues GROUP BY assignee",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-
-            // finance
-            else if (key.Contains("budget"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("18053247-7D3F-4355-972C-F314B8A9F852"),
-                        Name = "Budget vs Actual",
-                        Wql = "SELECT budget, actual FROM finance_overview",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("{4F9F1ABC-16DE-4976-9727-35C1D7082116}"),
-                        Name = "Quarterly Spend",
-                        Wql = "SELECT quarter, spend FROM finance_quarterly",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("AC2F4391-4E72-41F2-B322-DB2090139806"),
-                        Name = "Forecast",
-                        Wql = "SELECT forecast FROM finance_forecast",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("97F8BA56-75A7-420A-BD04-9628F02AD55E"),
-                        Name = "Variance Analysis",
-                        Wql = "SELECT variance FROM finance_variance",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-            else if (key.Contains("cost center"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("867905F4-1CBB-41B7-84B2-DCD9FD9E34F8"),
-                        Name = "Cost Center Breakdown",
-                        Wql = "SELECT center, cost FROM cost_centers",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("359D5069-DB6C-4D74-9E6A-FB95CD5383CB"),
-                        Name = "Top Spenders",
-                        Wql = "SELECT center, cost FROM cost_centers ORDER BY cost DESC LIMIT 5",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("DA58423D-0A11-40CE-A6CD-B845756B1726"),
-                        Name = "Monthly Cost Trend",
-                        Wql = "SELECT month, cost FROM cost_trend",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-            else if (key.Contains("kpi"))
-            {
-                list.AddRange(
-                [
-                    new Widget
-                    {
-                        Id= Guid.Parse("62689994-167E-43FD-9764-E394C0C163F1"),
-                        Name = "Revenue",
-                        Wql = "SELECT revenue FROM finance_kpi",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("1223AFB8-320C-4835-8F38-C2CF4C41F393"),
-                        Name = "Profit Margin",
-                        Wql = "SELECT margin FROM finance_kpi",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("C77F1660-5EE0-4685-983A-07C29EC4A8D9"),
-                        Name = "Cash Flow",
-                        Wql = "SELECT cashflow FROM finance_kpi",
-                        ColumnId = column.Id
-                    },
-                    new Widget
-                    {
-                        Id= Guid.Parse("AB0AD838-ED02-43B7-8174-CC5F45021055"),
-                        Name = "Runway",
-                        Wql = "SELECT runway FROM finance_kpi",
-                        ColumnId = column.Id
-                    }
-                ]);
-            }
-
-            // fallback: always add at least one widget
-            if (list.Count == 0)
-            {
-                list.Add(new Widget
-                {
-                    Id = Guid.Parse("230A007F-BE2A-4EFE-BA65-DCCAC68B63EA"),
-                    Name = $"{column.Name} – Overview",
-                    Wql = $"SELECT * FROM {column.Name.Replace(" ", "")}",
-                    ColumnId = column.Id
-                });
-            }
-
-            return list;
+        /// <summary>
+        /// Writes the settings of a seeded widget the way the client stores them.
+        /// </summary>
+        /// <param name="settings">The settings, by name.</param>
+        /// <returns>The settings as a JSON object of texts.</returns>
+        private static string Settings(params (string Key, string Value)[] settings)
+        {
+            return System.Text.Json.JsonSerializer.Serialize(settings.ToDictionary(x => x.Key, x => x.Value));
         }
 
         /// <summary>
