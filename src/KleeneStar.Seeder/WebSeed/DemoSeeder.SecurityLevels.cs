@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -21,7 +21,7 @@ namespace KleeneStar.Seeder
         [
             (
                 "Public",
-                "Visible to everyone who may open the workspace. The starting classification of a new record.",
+                "Visible to ACME teams and the pilot contacts who may open the workspace.",
                 0,
                 true,
                 ["Admin", "Engineering", "Marketing", "Support"]
@@ -35,7 +35,7 @@ namespace KleeneStar.Seeder
             ),
             (
                 "Confidential",
-                "Visible to administrators only. Records carrying it disappear from every list of anyone else.",
+                "Visible to the administrators and the responsible department in restricted workspaces.",
                 20,
                 false,
                 ["Admin"]
@@ -61,12 +61,28 @@ namespace KleeneStar.Seeder
             var classes = db.Classes
                 .AsNoTracking()
                 .Where(x => !x.IsAbstract)
+                .Include(x => x.Workspace)
                 .ToList();
 
             foreach (var cls in classes)
             {
                 foreach (var template in _securityLevelTemplates)
                 {
+                    var permitted = template.Groups.Where(groups.ContainsKey).Select(name => groups[name]);
+                    var team = RestrictedWorkspaceTeam(cls.Workspace.Key);
+                    if (template.IsDefault)
+                    {
+                        permitted = permitted.Concat(CompanyTeams.Select(entry => entry.Id));
+                    }
+                    else if (team.HasValue)
+                    {
+                        permitted = permitted.Append(team.Value);
+                    }
+                    else if (template.Name == "Internal")
+                    {
+                        permitted = permitted.Concat([PlatformTeamId, FieldTeamId, QualityTeamId, ProductTeamId]);
+                    }
+
                     db.SecurityLevels.Add(new SecurityLevel
                     {
                         Id = Guid.NewGuid(),
@@ -76,12 +92,7 @@ namespace KleeneStar.Seeder
                         Rank = template.Rank,
                         IsDefault = template.IsDefault,
                         ClassId = cls.Id,
-                        PermittedGroupIds =
-                        [
-                            .. template.Groups
-                                .Where(groups.ContainsKey)
-                                .Select(x => groups[x])
-                        ],
+                        PermittedGroupIds = [.. permitted.Distinct()],
                         Created = DateTime.UtcNow,
                         Updated = DateTime.UtcNow
                     });
@@ -109,8 +120,10 @@ namespace KleeneStar.Seeder
                 .GroupBy(x => x.ClassId)
                 .ToDictionary(g => g.Key, g => g.OrderBy(x => x.Rank).ToList());
 
+            // published posts inherit the audience of their workspace
             var objects = db.Objects
-                .Where(x => x.SecurityLevelId == null)
+                .Where(x => x.SecurityLevelId == null && x.Kind != ObjectKind.Blog)
+                .Include(x => x.Class)
                 .OrderBy(x => x.RawId)
                 .ToList();
 
@@ -128,7 +141,7 @@ namespace KleeneStar.Seeder
 
                 // every seventh record of a class is confidential and every third internal;
                 // the rest stay on the default level the class starts with
-                var level = (position % 7) == 6
+                var level = objectEntity.Class.Name is "SalaryReview" or "SickLeave" || (position % 7) == 6
                     ? levels[^1]
                     : (position % 3) == 2
                         ? levels[Math.Min(1, levels.Count - 1)]

@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -118,7 +118,10 @@ namespace KleeneStar.Seeder
         {
             // the documents an organization would keep in reach: the big picture, the manual,
             // and the way in for a new colleague
-            var pinnedSummaries = new[] { "Architecture Diagram", "User Manual", "Setup Guide" };
+            var pinnedSummaries = new[] { "Architecture Diagram", "User Manual", "Setup Guide",
+                "Set up a Window Parade demonstration", "Hand over a showroom session",
+                "Import a felt drop lot into BenchLedger", "Hand over a pending reset in ShiftSlate",
+                "ACME organisation chart" };
 
             var pinned = db.Objects
                 .AsNoTracking()

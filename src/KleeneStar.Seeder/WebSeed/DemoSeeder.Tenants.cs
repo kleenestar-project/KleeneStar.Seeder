@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 
@@ -22,9 +22,9 @@ namespace KleeneStar.Seeder
                 Description = description
             });
 
-            add("A1B2C3D4-E5F6-7890-ABCD-EF1234567890", "Acme Corp", "Primary enterprise tenant.");
-            add("B2C3D4E5-F6A7-8901-BCDE-F12345678901", "Globex Inc", "Global operations tenant.");
-            add("C3D4E5F6-A7B8-9012-CDEF-123456789012", "Initech", "Technology services tenant.");
+            add("A1B2C3D4-E5F6-7890-ABCD-EF1234567890", "Acme Corp", "Hosts the Hamburg Window Parade reception trial.");
+            add("B2C3D4E5-F6A7-8901-BCDE-F12345678901", "Globex Inc", "Hosts Pocket Weather sample reviews in Rotterdam.");
+            add("C3D4E5F6-A7B8-9012-CDEF-123456789012", "Initech", "Provides depot connectivity and coordinates managed router changes.");
         }
     }
 }
