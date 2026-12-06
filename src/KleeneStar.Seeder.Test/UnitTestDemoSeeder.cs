@@ -1,5 +1,6 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace KleeneStar.Seeder.Test
 {
@@ -23,11 +24,11 @@ namespace KleeneStar.Seeder.Test
             await SeedAsync(db);
 
             // validation
-            // the four demo groups and the two built-in ones whose membership is implicit
-            Assert.Equal(6, db.Groups.Count());
+            // company teams coexist with the original demo and implicit groups
+            Assert.Equal(13, db.Groups.Count());
             Assert.Contains(db.Groups, x => x.Id == Model.Entities.Group.AuthenticatedId);
             Assert.Contains(db.Groups, x => x.Id == Model.Entities.Group.AnonymousId);
-            Assert.Equal(4, db.Identities.Count());
+            Assert.Equal(27, db.Identities.Count());
 
             var admin = db.Identities
                 .Include(x => x.GroupMemberships)
@@ -35,6 +36,18 @@ namespace KleeneStar.Seeder.Test
                 .Single(x => x.Email == "admin@kleenestar.org");
 
             Assert.Contains(admin.GroupMemberships, x => x.Group.Name == "Admin");
+
+            var staff = db.Identities.Include(x => x.GroupMemberships).ThenInclude(x => x.Group)
+                .Where(x => x.Email.EndsWith("@acme.example")).ToList();
+            Assert.Equal(23, staff.Count);
+            Assert.Equal(7, staff.Select(x => x.Department).Distinct().Count());
+            Assert.All(staff, identity =>
+            {
+                Assert.NotNull(identity.Avatar);
+                Assert.Contains(identity.GroupMemberships, membership => membership.Group != null);
+                var portrait = identity.UserName.Replace('.', '-') + ".jpg";
+                Assert.Contains("KleeneStar.Seeder.Assets.img/" + portrait, typeof(DemoSeeder).Assembly.GetManifestResourceNames());
+            });
         }
 
         /// <summary>
@@ -124,9 +137,9 @@ namespace KleeneStar.Seeder.Test
             // validation
             await using (var db = InMemoryDbContextFactory.Create(connectionString))
             {
-                Assert.Equal(6, db.Groups.Count());
-                Assert.Equal(4, db.Identities.Count());
-                Assert.Equal(4, db.Identities.Include(x => x.GroupMemberships).Sum(x => x.GroupMemberships.Count));
+                Assert.Equal(13, db.Groups.Count());
+                Assert.Equal(27, db.Identities.Count());
+                Assert.Equal(37, db.Identities.Include(x => x.GroupMemberships).Sum(x => x.GroupMemberships.Count));
             }
         }
 
@@ -310,10 +323,8 @@ namespace KleeneStar.Seeder.Test
         }
 
         /// <summary>
-        /// Verifies that comments are seeded for every object and that the threads are
-        /// class-flavoured (Incident gets the network/triage thread, Bug gets the
-        /// triage-and-fix thread, etc.). Also asserts that at least one thread carries a
-        /// reply so the parent/reply rendering path has live data in the seeded DB.
+        /// Verifies that each record has a conversation and that the pilot incident shows
+        /// coordination between the depot and firmware teams.
         /// </summary>
         [Fact]
         public async Task SeedComments()
@@ -353,15 +364,22 @@ namespace KleeneStar.Seeder.Test
             Assert.True(db.CommentLikes.Any(), "expected at least one seeded comment like");
             Assert.True(db.CommentReactions.Any(), "expected at least one seeded comment reaction");
 
-            // the threads are class-flavoured: an Incident object should carry the
-            // network-team narrative produced by GetCommentTemplatesForClass("Incident").
-            var incidentClass = db.Classes.Single(c => c.Name == "Incident");
-            var incidentObject = db.Objects.First(o => o.ClassId == incidentClass.Id);
-            var threads = db.Comments
-                .Where(c => c.ObjectId == incidentObject.Id && c.ParentCommentId == null)
-                .Select(c => c.Content)
-                .ToList();
-            Assert.Contains(threads, t => t.Contains("VPN", StringComparison.OrdinalIgnoreCase) || t.Contains("workaround", StringComparison.OrdinalIgnoreCase));
+            var incident = db.Objects.Single(o => o.Summary == "Hamburg A03 Window Parade lap missing from ParadeDesk");
+            var thread = db.Comments.Where(c => c.ObjectId == incident.Id).ToList();
+            var first = Assert.Single(thread, comment => comment.IsPinned);
+            Assert.Contains(thread, comment => comment.Content.Contains("<img", StringComparison.Ordinal));
+            Assert.Contains("<ul>", first.Content);
+            var reply = Assert.Single(thread, comment => comment.ParentCommentId == first.Id);
+            Assert.Contains("14:02", first.Content);
+            Assert.Contains("14:03", reply.Content);
+            Assert.Equal(DemoSeeder.AliceId, first.AuthorId);
+            Assert.Equal("Engineering", db.Identities.Single(x => x.Id == reply.AuthorId).Department);
+            Assert.All(thread, comment => Assert.True(comment.Created > incident.Created));
+
+            var threadSizes = db.Comments.ToList().GroupBy(comment => comment.ObjectId).Select(group => group.Count()).ToHashSet();
+            Assert.True(threadSizes.SetEquals([1, 2, 3, 4, 5]));
+            Assert.Contains(db.Comments, x => x.Content.Contains("cloud-anchor-press-card.txt"));
+            Assert.Contains(db.Attachments, x => x.FileName == "equipment-return-checklist.txt");
         }
 
         /// <summary>
@@ -457,47 +475,35 @@ namespace KleeneStar.Seeder.Test
         }
 
         /// <summary>
-        /// Verifies that the standard View form of a class references at least one field of
-        /// every <see cref="Model.Entities.FieldType"/>, i.e. the form contains the full type variety.
+        /// Verifies that intake and operational review forms contain the fields needed
+        /// for their phase and that recovery uses the review screen.
         /// </summary>
         [Fact]
-        public async Task SeedViewFormCoversAllFieldTypes()
+        public async Task SeedIncidentIntakeAndRecoveryForms()
         {
             // arrange
-            var connectionString = $"SeedViewFormTypes_{Guid.NewGuid()}";
-
-            await using var db = InMemoryDbContextFactory.Create(connectionString);
+            await using var db = InMemoryDbContextFactory.Create($"SeedIncidentForms_{Guid.NewGuid()}");
 
             // act
             await SeedAsync(db);
 
             // validation
             var incident = db.Classes.Single(c => c.Name == "Incident");
-            var viewForm = db.Forms.Single(f => f.ClassId == incident.Id && f.FormType == Model.Entities.FormType.View);
+            var create = db.Forms.Single(f => f.ClassId == incident.Id && f.FormType == Model.Entities.FormType.Create);
+            var intake = Assert.Single(db.FormTabs.Where(t => t.FormId == create.Id));
+            var fields = db.Fields.Where(f => f.ClassId == incident.Id).ToDictionary(f => f.Id, f => f.Name);
+            var intakeNames = db.FormElements.OfType<Model.Entities.FormFieldRefElement>()
+                .Where(element => element.FormTabId == intake.Id).OrderBy(element => element.Position)
+                .ToList().Select(element => fields[element.FieldId]);
+            Assert.Equal(["Description", "Depot", "ObservedSymptom", "Priority"], intakeNames);
 
-            var tabIds = db.FormTabs
-                .Where(t => t.FormId == viewForm.Id)
-                .Select(t => t.Id)
-                .ToHashSet();
-
-            var fieldIdsInForm = db.FormElements
-                .ToList()
-                .OfType<Model.Entities.FormFieldRefElement>()
-                .Where(e => tabIds.Contains(e.FormTabId))
-                .Select(e => e.FieldId)
-                .ToHashSet();
-
-            var typesInForm = db.Fields
-                .ToList()
-                .Where(f => fieldIdsInForm.Contains(f.Id))
-                .Select(f => f.FieldType)
-                .Distinct()
-                .ToHashSet();
-
-            foreach (var type in Enum.GetValues<Model.Entities.FieldType>())
-            {
-                Assert.Contains(type, typesInForm);
-            }
+            var workflow = db.Workflows.Single(w => w.ClassId == incident.Id);
+            var recovery = db.Transitions.Single(t => t.WorkflowId == workflow.Id && t.Name == "Verify recovery");
+            var review = db.Forms.Single(f => f.Id == recovery.ScreenFormId);
+            var reviewTab = Assert.Single(db.FormTabs.Where(t => t.FormId == review.Id));
+            var reviewNames = db.FormElements.OfType<Model.Entities.FormFieldRefElement>()
+                .Where(element => element.FormTabId == reviewTab.Id).ToList().Select(element => fields[element.FieldId]);
+            Assert.Contains("RecoveryEvidence", reviewNames);
         }
 
         /// <summary>
@@ -539,6 +545,14 @@ namespace KleeneStar.Seeder.Test
                 Model.Entities.ObjectViewType.Kanban
             };
 
+            var acmeId = db.Workspaces.Single(workspace => workspace.Key == "ACME").Id;
+            var expectedAcmeOrder = new[]
+            {
+                Model.Entities.ObjectViewType.Issues,
+                Model.Entities.ObjectViewType.Dashboard,
+                Model.Entities.ObjectViewType.Dashboard
+            };
+
             // each kind keeps its own tab set within a workspace
             var byWorkspaceKind = db.ObjectViews
                 .ToList()
@@ -550,9 +564,9 @@ namespace KleeneStar.Seeder.Test
             foreach (var group in byWorkspaceKind)
             {
                 var ordered = group.OrderBy(v => v.Order).ToList();
-                var expectedOrder = group.Key.Kind == Model.Entities.ObjectKind.Asset
-                    ? expectedAssetOrder
-                    : expectedIssueOrder;
+                var expectedOrder = group.Key.WorkspaceId == acmeId
+                    ? expectedAcmeOrder
+                    : group.Key.Kind == Model.Entities.ObjectKind.Asset ? expectedAssetOrder : expectedIssueOrder;
 
                 // one view per type of the kind, in the canonical display order
                 Assert.Equal(expectedOrder.Length, ordered.Count);
@@ -574,7 +588,10 @@ namespace KleeneStar.Seeder.Test
             {
                 var kinds = g.Select(v => v.Kind).Distinct().ToList();
                 Assert.Contains(Model.Entities.ObjectKind.Issue, kinds);
-                Assert.Contains(Model.Entities.ObjectKind.Asset, kinds);
+                if (g.Key != acmeId)
+                {
+                    Assert.Contains(Model.Entities.ObjectKind.Asset, kinds);
+                }
             });
         }
 
@@ -672,20 +689,20 @@ namespace KleeneStar.Seeder.Test
             // classes are document classes, the release class is a blog class, and
             // every other class keeps the default issue kind
             var documentClassIds = db.Classes
-                .Where(c => c.Name == "Documentation" || c.Name == "Knowledge" || c.Name == "Specification" || c.Name == "Calculation" || c.Name == "Page")
+                .Where(c => c.Name == "Documentation" || c.Name == "Knowledge" || c.Name == "Specification" || c.Name == "Calculation" || c.Name == "Page" || c.Name == "CorporateHandbook")
                 .Select(c => c.Id)
                 .ToHashSet();
 
             Assert.NotEmpty(documentClassIds);
             Assert.All(db.Classes.Where(c => documentClassIds.Contains(c.Id)).ToList(),
                 c => Assert.Equal(Model.Entities.ObjectKind.Document, c.Kind));
-            Assert.All(db.Classes.Where(c => c.Name == "Release" || c.Name == "Announcement").ToList(),
+            Assert.All(db.Classes.Where(c => c.Name == "Release" || c.Name == "Announcement" || c.Name == "ProductNews").ToList(),
                 c => Assert.Equal(Model.Entities.ObjectKind.Blog, c.Kind));
             Assert.All(db.Classes.Where(c => c.Name == "Asset").ToList(),
                 c => Assert.Equal(Model.Entities.ObjectKind.Asset, c.Kind));
             Assert.All(db.Classes.Where(c => c.Name == "Page").ToList(),
                 c => Assert.Equal(Model.Entities.ObjectKind.Document, c.Kind));
-            Assert.All(db.Classes.Where(c => c.Name != "Documentation" && c.Name != "Knowledge" && c.Name != "Specification" && c.Name != "Calculation" && c.Name != "Release" && c.Name != "Announcement" && c.Name != "Asset" && c.Name != "Page").ToList(),
+            Assert.All(db.Classes.Where(c => c.Name != "Documentation" && c.Name != "Knowledge" && c.Name != "Specification" && c.Name != "Calculation" && c.Name != "CorporateHandbook" && c.Name != "ProductNews" && c.Name != "Release" && c.Name != "Announcement" && c.Name != "Asset" && c.Name != "Page").ToList(),
                 c => Assert.Equal(Model.Entities.ObjectKind.Issue, c.Kind));
 
             // the renderer is the other half of the presentation: the seed carries one
@@ -744,6 +761,12 @@ namespace KleeneStar.Seeder.Test
             foreach (var classId in issueClassIds)
             {
                 var owned = issues.Where(o => o.ClassId == classId).ToList();
+                if (owned.Count < 20)
+                {
+                    Assert.All(owned, o => Assert.Null(o.ParentId));
+                    continue;
+                }
+
                 var parents = owned.Where(o => o.ParentId.HasValue).Select(o => o.ParentId!.Value).Distinct().ToList();
 
                 Assert.Single(parents);
@@ -756,7 +779,7 @@ namespace KleeneStar.Seeder.Test
             // validation — blog posts: every Release object is a blog post and the
             // staggered creation dates span more than one month (feeding the timeline)
             var blogClassIds = db.Classes
-                .Where(c => c.Name == "Release" || c.Name == "Announcement")
+                .Where(c => c.Name == "Release" || c.Name == "Announcement" || c.Name == "ProductNews")
                 .Select(c => c.Id)
                 .ToHashSet();
 
@@ -765,6 +788,18 @@ namespace KleeneStar.Seeder.Test
             var posts = db.Objects.Where(o => blogClassIds.Contains(o.ClassId)).ToList();
             Assert.NotEmpty(posts);
             Assert.All(posts, o => Assert.Equal(Model.Entities.ObjectKind.Blog, o.Kind));
+            Assert.Equal(14, posts.Count);
+            var resources = typeof(DemoSeeder).Assembly.GetManifestResourceNames();
+            Assert.All(posts, post =>
+            {
+                using var json = JsonDocument.Parse(post.Description);
+                var blocks = json.RootElement.GetProperty("doc").GetProperty("children");
+                var image = blocks[1].GetProperty("children")[0];
+                Assert.Equal("image", image.GetProperty("type").GetString());
+                var attributes = image.GetProperty("attrs");
+                Assert.Contains("KleeneStar.Seeder.Assets.img/" + Path.GetFileName(attributes.GetProperty("src").GetString()), resources);
+                Assert.False(string.IsNullOrWhiteSpace(attributes.GetProperty("alt").GetString()));
+            });
             Assert.True(posts.Select(o => (o.Created.Year, o.Created.Month)).Distinct().Count() > 1,
                 "expected the blog posts to spread over more than one month");
 
@@ -928,7 +963,7 @@ namespace KleeneStar.Seeder.Test
             db.Objects.AddRange(seeded, rewritten);
             db.ObjectTags.Add(new Model.Entities.ObjectTag { ObjectId = seeded.Id, Name = "Help", Color = "#0dcaf0", Created = DateTime.UtcNow });
             db.ObjectTags.Add(new Model.Entities.ObjectTag { ObjectId = rewritten.Id, Name = "FAQ", Color = "#0dcaf0", Created = DateTime.UtcNow });
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             // act
             await SeedAsync(db);
@@ -1044,10 +1079,8 @@ namespace KleeneStar.Seeder.Test
         }
 
         /// <summary>
-        /// Verifies that every seeded workspace starts administered the way a workspace created
-        /// from a template does: the administrators administer it, every signed-in account edits
-        /// it, and nothing is granted to the anonymous group - which is what leaves a visitor who
-        /// is not signed in out.
+        /// Verifies that HR and commercial workspaces are reserved for the responsible
+        /// teams, while shared workspaces retain the normal signed-in access profile.
         /// </summary>
         [Fact]
         public async Task SeedWorkspacePermissions()
@@ -1070,7 +1103,21 @@ namespace KleeneStar.Seeder.Test
                 var mine = grants.Where(x => x.Scope == WorkspacePermissionDefaults.Scope && x.ScopeId == workspace.Id.ToString()).ToList();
 
                 Assert.Contains(mine, x => x.GroupId == Model.Entities.Group.AdministratorsId && x.Policy == WorkspacePermissionDefaults.AdminPolicy);
-                Assert.Contains(mine, x => x.GroupId == Model.Entities.Group.AuthenticatedId && x.Policy == WorkspacePermissionDefaults.EditPolicy);
+                var editor = Assert.Single(mine, x => x.Policy == WorkspacePermissionDefaults.EditPolicy);
+                var group = db.Groups.Single(x => x.Id == editor.GroupId);
+                switch (workspace.Key)
+                {
+                    case "HR":
+                        Assert.Equal("People Operations", group.Name);
+                        break;
+                    case "FIN":
+                    case "PROC":
+                        Assert.Equal("Finance & Procurement", group.Name);
+                        break;
+                    default:
+                        Assert.Equal(Model.Entities.Group.AuthenticatedId, group.Id);
+                        break;
+                }
             }
 
             Assert.DoesNotContain(grants, x => x.GroupId == Model.Entities.Group.AnonymousId);
@@ -1219,7 +1266,7 @@ namespace KleeneStar.Seeder.Test
             });
 
             workspace.HomeId = page.Id;
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             // act
             await SeedAsync(db);

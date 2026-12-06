@@ -27,6 +27,21 @@ namespace KleeneStar.Seeder
         public const string Id = "kleenestar.seeder";
 
         /// <summary>
+        /// The application-relative directory of the fictional profile and editorial photographs.
+        /// </summary>
+        internal const string ImageRoot = "/kleenestar/" + Id + "/assets/img/";
+
+        /// <summary>
+        /// The application-relative directory of bundled public press documents.
+        /// </summary>
+        internal const string DocumentRoot = "/kleenestar/" + Id + "/assets/docs/";
+
+        /// <summary>
+        /// The application-relative directory of bundled class and insight icons.
+        /// </summary>
+        internal const string IconRoot = "/kleenestar/" + Id + "/assets/icons/";
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         public KleeneStarPlugin()

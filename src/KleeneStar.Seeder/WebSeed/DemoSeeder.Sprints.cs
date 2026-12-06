@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -181,12 +181,14 @@ namespace KleeneStar.Seeder
                     continue;
                 }
 
+                var hasTransition = chain.Any(commit => commit.Type == CommitType.Transitioned);
                 foreach (var commit in chain)
                 {
                     var at = commit.Type switch
                     {
                         CommitType.Created => entity.Created,
-                        CommitType.Transitioned => moved,
+                        CommitType.Transitioned => moved.AddSeconds(commit.Number),
+                        _ when hasTransition => moved.AddSeconds(commit.Number),
                         _ => entity.Created.AddHours(2)
                     };
 

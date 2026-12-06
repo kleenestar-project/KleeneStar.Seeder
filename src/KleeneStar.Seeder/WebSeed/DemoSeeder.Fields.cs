@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -37,7 +37,7 @@ namespace KleeneStar.Seeder
 
             foreach (var cls in classes)
             {
-                var templates = GetFieldTemplatesForClass(cls.Name);
+                var templates = GetFieldTemplatesForClass(cls.Name).Concat(ScenarioFields(cls.Name)).Concat(CompanyCaseFields(cls.Name));
 
                 foreach (var template in templates)
                 {
@@ -47,7 +47,7 @@ namespace KleeneStar.Seeder
                         Id = Guid.NewGuid(),
                         Name = template.Name,
                         Description = template.Description,
-                        HelpText = null,
+                        HelpText = template.Description,
                         Placeholder = null,
                         State = FieldState.Active,
                         Icon = ImageIcon.FromString(template.Icon),
@@ -74,6 +74,95 @@ namespace KleeneStar.Seeder
                     });
                 }
             }
+        }
+
+        /// <summary>
+        /// Supplies the fields for confidential personnel cases and cross-department decisions.
+        /// </summary>
+        /// <param name="className">The owning class name.</param>
+        /// <returns>The fields and their input types.</returns>
+        private static IEnumerable<(string Name, string Description, string Icon, FieldType Type, string[] Options)> CompanyCaseFields(string className)
+        {
+            (string Name, string Help, FieldType Type)[] fields = className switch
+            {
+                "CorporateDecision" =>
+                [
+                    ("DecisionOwner", "Who can make the company decision?", FieldType.User),
+                    ("DecisionScope", "Which departments are affected and what do they need to review?", FieldType.Multiline),
+                    ("DecisionRecord", "Record the decision and the next responsible person.", FieldType.Multiline)
+                ],
+                "Hiring" =>
+                [
+                    ("RoleRequested", "Enter the approved job title.", FieldType.Text),
+                    ("HiringLead", "Choose the manager responsible for recruitment.", FieldType.User),
+                    ("OfferDecision", "Record authorised headcount and the offer decision.", FieldType.Multiline),
+                    ("StartDate", "Enter the start date after the offer is accepted.", FieldType.Date)
+                ],
+                "SalaryReview" =>
+                [
+                    ("EmployeeName", "Choose the employee whose compensation is being reviewed.", FieldType.User),
+                    ("IncreasePercent", "Enter the proposed percentage increase.", FieldType.Number),
+                    ("EffectiveDate", "Enter the proposed payroll effective date.", FieldType.Date),
+                    ("ApprovalEvidence", "Record the approved decision and its effective date.", FieldType.Multiline)
+                ],
+                "SickLeave" =>
+                [
+                    ("EmployeeName", "Choose the colleague identified in the absence notification.", FieldType.User),
+                    ("CoverageContact", "Choose the colleague who will cover the shift.", FieldType.User),
+                    ("ReturnDate", "Enter the return date when confirmed. Record no medical details.", FieldType.Date)
+                ],
+                "LeaveRequest" =>
+                [
+                    ("EmployeeName", "Choose the colleague requesting vacation.", FieldType.User),
+                    ("CoverageContact", "Choose the agreed deputy during the vacation.", FieldType.User),
+                    ("LeaveBalance", "Record the remaining days after the request.", FieldType.Number),
+                    ("ApprovalEvidence", "Record the holiday approval and any agreed handover.", FieldType.Multiline)
+                ],
+                "Improvement" =>
+                [
+                    ("ImprovementIdea", "Describe the proposed change to the work process.", FieldType.Multiline),
+                    ("TrialMeasure", "Enter the measure you will compare before and after the trial.", FieldType.Multiline),
+                    ("TrialDecision", "Record whether to adopt, revise or retire the trial.", FieldType.Multiline)
+                ],
+                _ => []
+            };
+
+            return fields.Select(field =>
+                (field.Name, field.Help, "/kleenestar/assets/icons/field/description.svg", field.Type, (string[])null));
+        }
+
+        /// <summary>
+        /// Returns the fields used to capture evidence or record an operational decision.
+        /// </summary>
+        /// <param name="className">The class for which fields are returned.</param>
+        /// <returns>The fields added to the shared catalogue.</returns>
+        private static IEnumerable<(string Name, string Description, string Icon, FieldType Type, string[] Options)> ScenarioFields(string className)
+        {
+            var fields = className switch
+            {
+                "Incident" or "Ticket" => new[] { ("Depot", "Enter the depot and exact bay label."),
+                    ("ObservedSymptom", "Describe the last reading and what is missing or incorrect."),
+                    ("RecoveryEvidence", "Record the operator's recovery check and its time.") },
+                "Problem" or "Bug" => new[] { ("ReproductionSteps", "List the steps, affected build and expected behaviour."),
+                    ("VerificationEvidence", "Record the tested build and the result of the original reproduction.") },
+                "Change" or "ChangeRequest" => new[] { ("ImplementationPlan", "List the equipment, change order and verification steps."),
+                    ("RollbackPlan", "Specify the rollback trigger, previous build and responsible person.") },
+                "ServiceRequest" => new[] { ("RequestedAccess", "Specify the depot, room and role being requested."),
+                    ("FulfilmentEvidence", "Record the access expiry and the requester's check.") },
+                "PurchaseOrder" => new[] { ("SupplierQuote", "Enter the supplier, quote number and quoted quantities."),
+                    ("DeliveryInstructions", "Describe the delivery split, destination and certificate requirements.") },
+                "Invoice" => new[] { ("ReceiptReference", "Enter the supplier invoice and matched goods receipt."),
+                    ("ReconciliationNotes", "Explain any discrepancy in quantity, tax or freight.") },
+                "Onboarding" => new[] { ("SiteMentor", "Name the responsible site mentor and depot."),
+                    ("ReadinessCheck", "Record which site checks the new starter demonstrated.") },
+                "Feature" or "Requirement" => new[] { ("PilotAudience", "Name the shifts or sites affected by this change."),
+                    ("AcceptanceCriteria", "Describe the observable result needed to accept the pilot.") },
+                "Release" or "Announcement" => new[] { ("PublicationAudience", "Name the teams or locations who need this announcement."),
+                    ("ReviewNotes", "Record the release scope or review feedback before publishing.") },
+                _ => []
+            };
+
+            return fields.Select(field => (field.Item1, field.Item2, "/kleenestar/assets/icons/field/description.svg", FieldType.Multiline, (string[])null));
         }
 
         /// <summary>

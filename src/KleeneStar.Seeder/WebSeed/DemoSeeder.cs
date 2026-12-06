@@ -2,12 +2,13 @@ using KleeneStar.Model;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Seeder
 {
     /// <summary>
     /// Seeds the demonstration and test data of KleeneStar: tenants, workspace categories, demo
-    /// groups and accounts, seven workspaces with their classes, fields, forms, workflows,
+    /// groups and accounts, eight workspaces with their classes, fields, forms, workflows,
     /// priorities, security levels, templates, calendars and SLA policies, and the objects with
     /// values, history, labels, shares, comments, attachments, relations, sprints, views,
     /// insights, saved searches, bookmarks, pinned landing documents and workspace home pages.
@@ -22,7 +23,7 @@ namespace KleeneStar.Seeder
     public static partial class DemoSeeder
     {
         /// <summary>
-        /// The ids of the seven demo workspaces (<see cref="SeedWorkspaces"/>).
+        /// The ids of the eight demo workspaces (<see cref="SeedWorkspaces"/>).
         /// </summary>
         public static readonly Guid[] DemoWorkspaceIds =
         [
@@ -32,7 +33,8 @@ namespace KleeneStar.Seeder
             Guid.Parse("8C8F10A2-4A98-4A8C-B0C4-12359CAC3C5F"),
             Guid.Parse("25F04599-C02A-4BEF-80B1-5957FBBB1FED"),
             Guid.Parse("D35FDCD6-5B11-4043-98D6-215DF414D99C"),
-            Guid.Parse("F027A791-4219-4B1D-BA7C-2E7757091AAA")
+            Guid.Parse("F027A791-4219-4B1D-BA7C-2E7757091AAA"),
+            Guid.Parse(AcmeWorkspaceKeyId)
         ];
 
         /// <summary>
@@ -98,17 +100,22 @@ namespace KleeneStar.Seeder
                 await db.SaveChangesAsync();
             }
 
+            await Step(db, "demo portraits", true, SeedExistingIdentityPortraits);
+            await Step(db, "ACME teams", true, SeedCompanyTeams);
+            await Step(db, "ACME profiles", true, SeedCompanyProfiles);
+            await Step(db, "ACME executive profile", !fresh, RefreshAcmeExecutive);
+
             if (fresh)
             {
                 SeedWorkspaces(db);
                 await db.SaveChangesAsync();
 
-                // the demo workspaces start administered like a workspace created from a
-                // template; only in the run that seeds them
+                // access profiles belong to the initial workspace setup
                 SeedWorkspacePermissions(db);
                 await db.SaveChangesAsync();
             }
 
+            await Step(db, "ACME logo", !fresh, RefreshAcmeLogo);
             await Step(db, "classes", !db.Classes.Any(), SeedClasses);
             await Step(db, "fields", !db.Fields.Any(), SeedFields);
             await Step(db, "forms", !db.Forms.Any(), SeedForms);
@@ -143,6 +150,7 @@ namespace KleeneStar.Seeder
 
             await Step(db, "insights", !db.Insights.Any(), SeedInsights);
             await Step(db, "object views", !db.ObjectViews.Any(), SeedObjectViews);
+            await Step(db, "ACME revenue dashboards", true, SeedAcmeRevenueDashboards);
             await Step(db, "sprints", !db.Sprints.Any(), SeedSprints);
             await Step(db, "saved searches", !db.SavedSearches.Any(), SeedSavedSearches);
             await Step(db, "workspace bookmarks", !db.WorkspaceBookmarks.Any(), SeedWorkspaceBookmarks);
@@ -153,10 +161,15 @@ namespace KleeneStar.Seeder
             await Step(db, "comments", !db.Comments.Any(), SeedComments);
             await Step(db, "attachments", !db.Attachments.Any(), SeedAttachments);
             await Step(db, "object relations", !db.ObjectRelations.Any(), SeedObjectRelations);
+            await Step(db, "current ACME products", !fresh, UpgradeAcmeProducts);
+            await Step(db, "showroom sample pilot", !fresh, UpgradeSamplePilot);
+            await Step(db, "ACME desk workflow collection", true, SeedDeskWorkflowCollection);
 
             // every start and last, so no comment, label or share of the steps above lands on a
             // home page
             await Step(db, "workspace home pages", true, SeedWorkspaceHomes);
+            await Step(db, "expanded demo guides", !fresh, UpgradeSeedGuides);
+            await Step(db, "ACME product pages", !fresh, RefreshAcmeProductPages);
 
             if (fresh)
             {
@@ -165,6 +178,14 @@ namespace KleeneStar.Seeder
 
             return true;
         }
+
+        /// <summary>
+        /// Resolves a bundled icon for a seed class or insight.
+        /// </summary>
+        /// <param name="name">The icon file stem.</param>
+        /// <returns>The icon referencing the plugin's asset route.</returns>
+        private static ImageIcon SeedCatalogIcon(string name) =>
+            ImageIcon.FromString(KleeneStarPlugin.IconRoot + name + ".svg");
 
         /// <summary>
         /// Runs one seeding step when its guard holds and saves its changes.

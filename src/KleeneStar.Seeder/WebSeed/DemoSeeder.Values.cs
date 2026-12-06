@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -29,7 +29,16 @@ namespace KleeneStar.Seeder
                 .OrderBy(o => o.Created)
                 .ThenBy(o => o.Key)
                 .ToList();
+            SeedValues(db, objects);
+        }
 
+        /// <summary>
+        /// Writes the active form and workflow values for the supplied seed records.
+        /// </summary>
+        /// <param name="db">The database context receiving the values.</param>
+        /// <param name="objects">The seed records in the order used to assign sample values.</param>
+        private static void SeedValues(KleeneStarDbContext db, IReadOnlyList<Model.Entities.Object> objects)
+        {
             // group fields by class id so we only walk them once per class
             var fieldsByClass = db.Fields
                 .AsNoTracking()
@@ -46,6 +55,9 @@ namespace KleeneStar.Seeder
                 .ToList()
                 .GroupBy(p => p.ClassId)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.OrderBy(p => p.Order).Select(p => p.Name).ToList());
+
+            var statuses = WorkflowStatusNames(db);
+            var identities = db.Identities.AsNoTracking().ToDictionary(i => i.Id, i => i.Name);
 
             // sequence number per (object, field) lets us generate distinct values for
             // each row when the same field type recurs across objects of the same class.
@@ -70,7 +82,14 @@ namespace KleeneStar.Seeder
 
                 foreach (var field in fields)
                 {
-                    var data = GenerateSampleData(field, entity, sequence, priorityNames);
+                    var data = ScenarioFieldValue(entity.Summary, field.Name) ?? (field.Name switch
+                    {
+                        "Status" => statuses.TryGetValue(entity.ClassId, out var names) && names.Length > 0
+                            ? names[SeedStatusIndex(entity, sequence, names.Length)] : null,
+                        "Owner" => identities.GetValueOrDefault(entity.AssigneeId ?? entity.CreatorId ?? Guid.Empty),
+                        "ApprovedBy" => identities.GetValueOrDefault(HenkId),
+                        _ => GenerateSampleData(field, entity, sequence, priorityNames)
+                    });
 
                     if (data is null)
                     {
@@ -117,21 +136,10 @@ namespace KleeneStar.Seeder
                 case "UpdatedAt":
                     return entity.Updated.ToString("o", CultureInfo.InvariantCulture);
 
-                case "Status":
-                    // Mirror the seeded workflow status names so the workflow status card can
-                    // resolve the value to a real status.
-                    return PickRoundRobin(["New", "In Progress", "Resolved", "Closed"], sequence);
-
                 case "Priority":
                     return priorityNames.Count > 0
                         ? PickRoundRobin(priorityNames, sequence)
                         : PickRoundRobin(["Low", "Medium", "High", "Critical"], sequence);
-
-                case "Category":
-                    return PickRoundRobin(["Hardware", "Software", "Network", "Other"], sequence);
-
-                case "Owner":
-                    return PickRoundRobin(["Max Power", "Erika Mustermann", "John Doe", "Jane Smith"], sequence);
 
                 case "Tags":
                     return PickRoundRobin(["urgent", "internal", "external", "review"], sequence);
@@ -141,9 +149,6 @@ namespace KleeneStar.Seeder
 
                 case "Urgency":
                     return PickRoundRobin(["Low", "Medium", "High"], sequence);
-
-                case "AffectedService":
-                    return PickRoundRobin(["VPN", "Email", "Intranet", "CRM", "ERP"], sequence);
 
                 case "Risk":
                     return PickRoundRobin(["Low", "Medium", "High"], sequence);
@@ -161,10 +166,26 @@ namespace KleeneStar.Seeder
                     return $"SN-{entity.Key}-{sequence:D4}";
 
                 case "Location":
-                    return PickRoundRobin(["Berlin DC", "Frankfurt DC", "Munich Office", "Remote"], sequence);
+                    return PickRoundRobin(["Hamburg reception table A03", "Rotterdam west sample table", "ACME sample inspection bench", "Rotterdam photo table"], sequence);
 
-                case "Vendor":
-                    return PickRoundRobin(["Dell", "HP", "Cisco", "Lenovo", "Microsoft"], sequence);
+                case "Timeframe" when entity.Summary is "Record a two-day sick leave notification for Freya" or
+                    "Approve Ravi’s vacation request for the lab handover week" or "Check cover for Anika’s end-of-month vacation":
+                    var days = entity.Summary == "Approve Ravi’s vacation request for the lab handover week" ? 3 : 2;
+                    var firstDay = entity.Created.Date.AddDays(entity.Summary.StartsWith("Record", StringComparison.Ordinal) ? 0 : 14);
+                    return firstDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        + " - " + firstDay.AddDays(days - 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+                case "StartDate":
+                case "EffectiveDate":
+                case "ReturnDate":
+                case "IncreasePercent":
+                case "LeaveBalance":
+                case "RoleRequested":
+                case "HiringLead":
+                case "EmployeeName":
+                case "CoverageContact":
+                case "DecisionOwner":
+                    return null;
 
                 case "WarrantyUntil":
                     return entity.Created.AddYears(3).ToString("o", CultureInfo.InvariantCulture);
@@ -173,25 +194,16 @@ namespace KleeneStar.Seeder
                     return $"P-{1000 + sequence:D5}";
 
                 case "Department":
-                    return PickRoundRobin(["Engineering", "Sales", "HR", "Finance", "Operations"], sequence);
-
-                case "Email":
-                    return $"user.{sequence}@example.com";
-
-                case "Phone":
-                    return $"+49 30 555-{sequence:D4}";
+                    return PickRoundRobin(["Engineering", "Product", "People & Culture", "Finance", "Operations"], sequence);
 
                 case "Amount":
                     return ((sequence + 1) * 1234.56).ToString("F2", CultureInfo.InvariantCulture);
 
                 case "Currency":
-                    return PickRoundRobin(["EUR", "USD", "GBP"], sequence);
+                    return "EUR";
 
                 case "Period":
-                    return $"{DateTime.UtcNow.Year}-Q{(sequence % 4) + 1}";
-
-                case "ApprovedBy":
-                    return PickRoundRobin(["Lisa Robinson", "Thomas Allen", "Patricia Lee"], sequence);
+                    return $"{entity.Created.Year}-Q{(entity.Created.Month - 1) / 3 + 1}";
             }
 
             // fall back to a value derived purely from the field type so unknown custom
@@ -241,13 +253,15 @@ namespace KleeneStar.Seeder
                         : "alpha";
 
                 case FieldType.Reference:
-                    return $"REF-{entity.Key}-{sequence:D3}";
+                    return null;
 
                 case FieldType.CascadingReference:
                     return null;
 
                 case FieldType.Workflow:
-                    return PickRoundRobin(["new", "in_progress", "done"], sequence);
+                case FieldType.Multiline:
+                case FieldType.RichText:
+                    return null;
 
                 case FieldType.Priority:
                     return priorityNames.Count > 0

@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
-using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Seeder
 {
@@ -16,92 +15,142 @@ namespace KleeneStar.Seeder
     public static partial class DemoSeeder
     {
         /// <summary>
+        /// The current introduction to ACME Headquarters.
+        /// </summary>
+        private const string AcmeWelcome = "<p>Welcome to ACME Headquarters. ACME makes playful physical desk objects inspired by KleeneStar. Work queues, approvals and charts give us ideas for small objects with satisfying little rituals. Dr. Vesper Null leads the company. She encourages people to share ideas, help one another and make time for honest feedback.</p>";
+
+        /// <summary>
+        /// The original introduction, used to identify an untouched home page.
+        /// </summary>
+        private const string EarlierAcmeWelcome = "<p>Welcome to ACME Headquarters. Dr. Vesper Null founded a premium desk company to pursue the harmless conquest of shelf space. Our collection celebrates excellent workmanship and delightful nonessential rituals.</p>";
+
+        /// <summary>
         /// The home pages of the seeded workspaces: the workspace, the id of the <c>Page</c> class
-        /// written for a workspace that has no prose document class, and the body.
+        /// written for a workspace that has no prose document class, its icon and the body.
         /// </summary>
         /// <remarks>
         /// The home page is the dedicated document of a workspace (<see cref="Workspace.HomeId"/>).
         /// It is not part of the page tree, takes no comments and is read and edited on the
-        /// document overview. The seeded workspaces correspond to the shipped workspace templates;
-        /// their home pages carry the English content of the templates
-        /// (<c>KleeneStar.Templates</c>, <c>WorkspaceTemplateBase.HomePage</c>). They carry no
-        /// banner, because the banner address is a route of the core application, which the model
-        /// does not know.
+        /// document overview. Each home page describes the team's operating procedures.
         /// </remarks>
-        private static readonly (string WorkspaceId, string PageClassId, string Body)[] WorkspaceHomes =
+        private static readonly (string WorkspaceId, string PageClassId, string PageIcon, string Body)[] WorkspaceHomes =
         [
+            (
+                AcmeWorkspaceKeyId,
+                "94169432-A62B-4A43-AA13-3D0C9A33833F",
+                "page-acme",
+                AcmeWelcome
+                + "<h2>Find your department</h2>"
+                + "<p>The ACME organisation chart names the leads for HR, SD, DEV, FIN, PROD and PROC. Department work stays in the corresponding workspace so company news and company decisions are easy to find here.</p>"
+                + "<h2>Company desk</h2>"
+                + "<p>Read product launch announcements in Blogs and use Corporate Decision records for matters that require review across departments. Hamburg hosts the Window Parade showroom trials and Rotterdam reviews Pocket Weather samples.</p>"
+            ),
             (
                 "F027A791-4219-4B1D-BA7C-2E7757091AAA",
                 "734D29A7-5E80-5117-A335-190EE28EA84D",
-                "<p>This is the IT service desk, the single point of contact for everything IT. Incidents bring services back, service requests deliver what was asked for, problems remove the causes, and changes are approved before they go live.</p>"
-                + "<h2>How to reach us</h2>"
-                + "<p>Customers report through the customer portal; the service team works every request here.</p>"
-                + "<ul><li>Something is broken or slow: report an incident.</li><li>You need access, hardware or software: file a service request.</li><li>Look in the knowledge base first, many questions are answered there.</li></ul>"
-                + "<h2>How the team works</h2>"
-                + "<ol><li>Every new ticket is categorized and prioritized within the first hour.</li><li>Incidents are worked by priority, and the service level clock shows how much time is left.</li><li>Recurring incidents are linked to a problem, whose root cause is removed with a change.</li><li>Changes pass the change advisory board before they are scheduled for a release.</li></ol>"
+                "page-sd",
+                "<p>The ACME service desk coordinates ParadeDesk incidents and visitor access for the Hamburg showroom and Rotterdam sample studio. Owen leads the triage rota and Leo coordinates accompanied visits.</p>"
+                + "<h2>Start of shift</h2>"
+                + "<ul><li>Read the handover checklist before taking ownership of pending sample resets.</li><li>Use an incident for a missing rehearsal entry and a service request for access or replacement samples.</li><li>Record the display table, sample serial and original finish time.</li></ul>"
+                + "<h2>Recovery decisions</h2>"
+                + "<p>If a rehearsal tablet disconnects, ask the host to continue on the paper sheet. Compare the restored board with the sheet before closing the incident.</p>"
             ),
             (
                 "660E9B11-2D54-4A36-84F9-F3BF5C78B748",
                 "F260FCCD-31FB-5A13-AD61-E4441F9B4636",
-                "<p>This is where the software is built. Tasks and bugs are planned in sprints, the code lives in the linked repositories, and the build pipelines report back here.</p>"
-                + "<h2>How we work</h2>"
-                + "<ol><li>Plan: new work is written as a task, a defect as a bug, and both land in the backlog.</li><li>Commit: the sprint takes what the team can finish in two weeks.</li><li>Build: every merge runs the build pipeline, and a red build is fixed before new work starts.</li><li>Release: what is done goes out with the next release and is announced in the release notes.</li></ol>"
-                + "<h2>Rules of thumb</h2>"
-                + "<ul><li>A bug report says what was expected, what happened and how to reproduce it.</li><li>Documentation is kept next to the work it describes, in the page tree of this workspace.</li><li>Specifications are captured through their own form, so they all answer the same questions.</li></ul>"
+                "page-dev",
+                "<p>Platform &amp; Firmware builds ParadeDesk for ACME's showroom rehearsals. Ravi owns the staged release and Freya checks that every lap is recorded once.</p>"
+                + "<h2>Pilot release</h2>"
+                + "<ul><li>Run the one-lap reconnect fixture and compare the export against the paper entry.</li><li>Record the build, expected result and original lap IDs.</li><li>Release to Hamburg first and keep the previous approved build ready.</li></ul>"
+                + "<h2>Useful reading</h2>"
+                + "<p>Start with Set up a Window Parade demonstration and the latest ParadeDesk release notes.</p>"
             ),
             (
                 "D651799A-690E-4CFF-AE0C-D3341CA3BBB4",
                 "442EC8C3-8A7D-5284-B9E6-FCEAF25E9479",
-                "<p>The configuration management database keeps the configuration items of the IT landscape and how they depend on each other, so the impact of a change or an outage is known before it happens.</p>"
-                + "<h2>What belongs here</h2>"
-                + "<ul><li>Every configuration item that is managed: servers, applications, network components and licences.</li><li>The relationships between them, so dependencies can be followed in both directions.</li><li>The policies and compliance rules the landscape is held to, and the vulnerabilities found in it.</li></ul>"
-                + "<h2>Keeping it accurate</h2>"
-                + "<ol><li>Change a configuration item only through an approved change request.</li><li>Record a new item when it goes into operation, and retire it when it is switched off.</li><li>Review the items you own regularly, an outdated record is worse than none.</li></ol>"
+                "page-cmdb",
+                "<p>Field Operations and Quality maintain the ACME equipment register. The registry tracks samples, their display locations and the inspection evidence for spare parts.</p>"
+                + "<h2>Before touching equipment</h2>"
+                + "<ul><li>Match the printed table label and sample serial to the asset record.</li><li>Tell the assigned host before removing a display used in a booked session.</li><li>Keep returned equipment separate from verified spares.</li></ul>"
+                + "<h2>Quality handover</h2>"
+                + "<p>Lina reviews shade and seam evidence before releasing a replacement felt drop.</p>"
             ),
             (
                 "9994445E-FDBE-42E2-A3A0-65DF13CB453B",
                 "8F308051-5DAB-5835-B772-58FCB908C59F",
-                "<p>Finance and Controlling plans and steers the money. Budgets are set and tracked per cost center, invoices are checked and approved, and forecasts show early where the year is heading.</p>"
-                + "<h2>What happens here</h2>"
-                + "<ul><li>Budgets are planned per cost center and fiscal year and compared with the actual spending.</li><li>Incoming invoices are checked against their order and approved before they are paid.</li><li>Contracts are kept with their terms and renewal dates.</li><li>Forecasts are updated every month.</li></ul>"
-                + "<h2>Approvals</h2>"
-                + "<p>Spending is approved by the person responsible for the cost center; larger amounts need a second approval from controlling.</p>"
+                "page-fin",
+                "<p>ACME Finance tracks sample spending by studio and cost centre. Henk owns the felt drop order budget and Klara coordinates the invoice match.</p>"
+                + "<h2>Payment review</h2>"
+                + "<ul><li>Match quantities and amounts across the order, delivery receipt and invoice.</li><li>Keep the freight charge separate during reconciliation.</li><li>Hold a partial delivery invoice until the receipt is cleared.</li></ul>"
+                + "<h2>Month end</h2>"
+                + "<p>Use the pilot cost workbook to reconcile actual spend and the remaining procurement commitments.</p>"
             ),
             (
                 "8C8F10A2-4A98-4A8C-B0C4-12359CAC3C5F",
                 "9A5744BA-CEC7-5795-9182-951843AD2E37",
-                "<p>Human Resources looks after the people of the organization, from the open position to the onboarding, from absences to training.</p>"
-                + "<h2>What happens here</h2>"
-                + "<ul><li>Open positions are created here and followed until they are filled.</li><li>Every new colleague gets an onboarding, with tasks for HR, IT and the team.</li><li>Absences are requested and approved here.</li><li>Training is planned and recorded per employee.</li></ul>"
-                + "<h2>Please note</h2>"
-                + "<p>Personnel data is confidential. Classify a record that contains personal information, so only those who need it for their work can see it.</p>"
+                "page-hr",
+                "<p>ACME People Operations handles hiring, onboarding, compensation, sick leave and vacation. Ingrid coordinates hiring and pay reviews, Nadine records staffing and coverage, and Imani runs the employee improvement programme.</p>"
+                + "<h2>Choose the right record</h2>"
+                + "<ul><li>Use Hiring for headcount and offer decisions, then link the onboarding checklist after acceptance.</li><li>Use Salary Review for a proposed increase and record the effective date before payroll confirmation.</li><li>Use Sick Leave for dates and cover only. Keep medical details out of work records.</li><li>Use Leave Request when the person asks for vacation and a deputy must be confirmed.</li></ul>"
+                + "<h2>Workplace improvement</h2>"
+                + "<p>Use an Improvement record to describe the practical problem, trial a small change and compare the results before adoption. Keep individual personnel details in HR and share only the work handover with other teams.</p>"
             ),
             (
                 "D35FDCD6-5B11-4043-98D6-215DF414D99C",
                 "278E96EA-AF9C-5BE9-BE45-90C1BE014686",
-                "<p>Procurement buys what the organization needs, from the tender to the order and from the delivery to the invoice, together with the suppliers who deliver it.</p>"
-                + "<h2>How purchasing works</h2>"
-                + "<ol><li>Larger purchases start with a tender, in which suppliers submit their offers.</li><li>The chosen offer becomes a purchase order, which is approved before it is placed.</li><li>Goods received are recorded as a delivery, with what arrived and in what state.</li><li>The invoice is matched against the order and the delivery before it is paid.</li></ol>"
-                + "<h2>Suppliers</h2>"
-                + "<p>Every supplier is kept with its contacts, agreed terms and contracts. Rate a supplier after each delivery, so the next decision can build on it.</p>"
+                "page-proc",
+                "<p>ACME Procurement coordinates sample sourcing and keeps the purchase order, receipt and shade cards aligned across both locations.</p>"
+                + "<h2>Pocket Weather felt drop order</h2>"
+                + "<ul><li>Record the quote and expected quantity for each consignment.</li><li>Ask for one shade card per sleeve before dispatch.</li><li>Ask Quality to clear each receipt before Finance releases payment.</li></ul>"
+                + "<h2>Site coordination</h2>"
+                + "<p>Willem follows up with the supplier and Karim confirms the arrival window with Rotterdam receiving.</p>"
             ),
             (
                 "25F04599-C02A-4BEF-80B1-5957FBBB1FED",
                 "AA416411-C143-5301-BE96-EED68010F2F5",
-                "<p>Product management decides what gets built and why. Features and requirements are collected and prioritized here, and the roadmap shows when they are planned to ship.</p>"
-                + "<h2>From idea to release</h2>"
-                + "<ol><li>Capture an idea as a feature and describe the problem it solves.</li><li>Break it down into requirements and the use cases they serve.</li><li>Prioritize it with the stakeholders and place it on the roadmap.</li><li>Plan the release, and hand it over to development.</li></ol>"
-                + "<h2>Stakeholders</h2>"
-                + "<p>Every stakeholder is recorded with their interests, so it is clear whom a decision affects and who has to be heard.</p>"
+                "page-pm",
+                "<p>ACME Product Delivery reviews Window Parade in Hamburg and Pocket Weather in Rotterdam. Mara leads the review and Anika observes how guests use the displays.</p>"
+                + "<h2>Pilot decisions</h2>"
+                + "<ul><li>Capture the observation from a named rehearsal.</li><li>Agree what the host or guest should be able to do after the change.</li><li>Review evidence from both sites before changing the rollout plan.</li></ul>"
+                + "<h2>Current focus</h2>"
+                + "<p>The next review covers duplicate laps in ParadeDesk and whether hosts can find the next reset at handover.</p>"
             )
         ];
 
         /// <summary>
-        /// The closing line of every seeded home page.
+        /// Expands the team introduction with its remaining operating sections.
         /// </summary>
-        private const string WorkspaceHomeFooter =
-            "<p><em>This is the home page of the workspace. It opens the document overview, stands outside "
-            + "the page tree and can be edited by everyone who may write in the workspace.</em></p>";
+        /// <param name="body">The original home page content.</param>
+        /// <param name="pageIcon">The stable workspace icon name used as a catalogue key.</param>
+        /// <returns>The complete home page with five sections.</returns>
+        private static string ExpandedWorkspaceHome(string body, string pageIcon) => body + (pageIcon switch
+        {
+            "page-acme" => "<h2>Desk Workflow Collection</h2><p>Queue Carousel gives three blank tickets an endless turn. Approval Stamp leaves a violet star on its own saucer. Insight Prism turns a bar chart into a small piece of coloured glass sculpture. Visit the reception display to try the carousel and the stamp.</p>"
+                + "<h2>Revenue and product forecasts</h2><p>Open the ACME issue overview and choose Revenue or Product Forecast. The first tab shows five completed fiscal years. The second compares the forecast revenue of the three Desk Workflow Collection products, in thousands of euros.</p>"
+                + "<h2>Escalation and decisions</h2><p>Bring ideas to the open company review and ask the affected team to help decide what comes next. Thank the colleagues who tried the change, credit their suggestions and keep personnel or financial details in the responsible workspace.</p>",
+            "page-sd" => "<h2>What to capture</h2><p>Note the showroom, sample label, original finish time and any paper entries. Ask whether another display table is affected.</p>"
+                + "<h2>Resolver handover</h2><p>Identify the team accepting the handover and the next check time. Tell Field Operations if physical access or an escort is needed.</p>"
+                + "<h2>Close the incident</h2><p>Confirm the host sees the original lap exactly once and has checked it against the paper sheet. Keep a linked problem for any repeat issue that still needs a permanent fix.</p>",
+            "page-dev" => "<h2>Queue and ownership</h2><p>Reproduce defects on a named fixture and keep the affected revision with the ticket. An issue without a stable reproduction stays visible in review while the owner gathers evidence.</p>"
+                + "<h2>Code and bench review</h2><p>Ask a second engineer to run the acceptance fixture. Keep the resulting event history and sequence export attached to the work item so Quality can check the same run.</p>"
+                + "<h2>Rollout checkpoints</h2><p>Confirm the active ParadeDesk build and rollback package before touching a showroom tablet. Verify one rehearsal and its handover before expanding the rollout.</p>",
+            "page-cmdb" => "<h2>Register new equipment</h2><p>Record the serial, studio and physical label together. Link the sample to the display table before it is booked for a rehearsal.</p>"
+                + "<h2>Record replacements</h2><p>Preserve the old serial and note the swap time. Keep the bench inspection history and separate returned samples until checks are complete.</p>"
+                + "<h2>Keep the register current</h2><p>Review physical labels during the showroom walkthrough. Ask the sample host to confirm naming changes and record the earlier label in the asset history.</p>",
+            "page-fin" => "<h2>Budget ownership</h2><p>Assign a cost centre for each commitment and record who can approve it. Keep pilot equipment, freight and production samples separate when comparing spend.</p>"
+                + "<h2>Resolve exceptions</h2><p>Record price, quantity or shade card discrepancies and name the person clearing them. Hold payments relating to a disputed line until receiving confirms the matching evidence.</p>"
+                + "<h2>Share the result</h2><p>Give Procurement the cleared order and invoice references. Keep approval notes in Finance and share totals with the company reporting owner when the month closes.</p>",
+            "page-hr" => "<h2>Hiring and onboarding</h2><p>Check authorised headcount and name the hiring lead. Link the onboarding checklist after an offer is accepted and send only site and access needs to Service Desk.</p>"
+                + "<h2>Absence and handover</h2><p>Record dates, coverage and a return date where confirmed. The handover to other teams lists the deputy and work to cover without personal details.</p>"
+                + "<h2>Compensation approvals</h2><p>Keep proposed amounts and supporting decisions in the confidential salary review. Confirm the effective date with the budget owner before payroll receives the instruction.</p>",
+            "page-proc" => "<h2>Compare supplier offers</h2><p>Keep the supplier reference, quantities, lead times and freight on the quote review. Ask Quality whether the supplied felt matches the approved swatch.</p>"
+                + "<h2>Receive the consignment</h2><p>Count the shipment against the delivery note at the sample studio. Record any missing sleeve number or damaged pouch before asking Finance to clear the invoice.</p>"
+                + "<h2>Follow through after delivery</h2><p>Reconcile partial receipts and ask the supplier for missing shade cards. Link the corrected evidence to the order, then tell the Finance reviewer which lines are clear.</p>",
+            "page-pm" => "<h2>Collect feedback from the hosts</h2><p>Observe one complete rehearsal and its handover. Record what the host needs and which physical label they use for the display.</p>"
+                + "<h2>Review the acceptance criteria</h2><p>Write one observable acceptance check per proposed change. Compare the result across the two sample locations before asking Development to extend a pilot.</p>"
+                + "<h2>Prepare release communications</h2><p>Confirm the product scope, the intended reader and any limitations before drafting the announcement. Publish changes once the owning team has approved the evidence.</p>",
+            _ => string.Empty
+        });
 
         /// <summary>
         /// Gives every seeded workspace its home page, unless it already has one.
@@ -137,7 +186,7 @@ namespace KleeneStar.Seeder
                 .ToDictionary(x => x.Id);
             var kept = DedicatedHomes(db, workspaces.Values);
 
-            foreach (var (workspaceText, pageClassText, body) in WorkspaceHomes)
+            foreach (var (workspaceText, pageClassText, pageIcon, body) in WorkspaceHomes)
             {
                 var workspaceId = Guid.Parse(workspaceText);
 
@@ -166,7 +215,7 @@ namespace KleeneStar.Seeder
                             Id = pageClassId,
                             Name = "Page",
                             Description = "Pages of the workspace: documentation, guides and notes.",
-                            Icon = ImageIcon.FromString("/kleenestar/assets/icons/doc.svg"),
+                            Icon = SeedCatalogIcon(pageIcon),
                             Kind = ObjectKind.Document,
                             WorkspaceId = workspaceId,
                             State = ClassState.Active,
@@ -188,7 +237,7 @@ namespace KleeneStar.Seeder
                     Id = Guid.NewGuid(),
                     Key = NextSeedKey(db, workspace),
                     Summary = "Welcome to " + workspace.Name,
-                    Description = body + WorkspaceHomeFooter,
+                    Description = ExpandedWorkspaceHome(body, pageIcon),
                     Icon = host.Icon,
                     Kind = ObjectKind.Document,
                     State = WorkspaceState.Active,

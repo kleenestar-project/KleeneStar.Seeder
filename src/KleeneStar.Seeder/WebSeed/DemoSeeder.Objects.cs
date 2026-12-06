@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -32,16 +32,13 @@ namespace KleeneStar.Seeder
         /// <param name="db">The database context used for adding the new objects.</param>
         private static void SeedObjects(KleeneStarDbContext db)
         {
-            // Seeded objects are attributed to the seeded admin identity as creator; every
-            // fourth object is additionally pre-assigned to the admin so both the "assigned"
-            // and "unassigned" states of the people card are exercised out of the box.
-            var creatorId = KleeneStarDbSeeder.AdministratorId;
-
             var c = 1000;
             var classes = db.Classes
                 .AsNoTracking()
                 .Include(c => c.Workspace)
                 .ToList();
+
+            var directory = ObjectContributorDirectory(db);
 
             // the item of an issue class that owns the class's small parent/child group, and the
             // two items that are hung beneath it
@@ -53,21 +50,37 @@ namespace KleeneStar.Seeder
                 var roots = new List<Model.Entities.Object>();
                 Model.Entities.Object issueParent = null;
 
-                // creates exactly 20 distinct items per class based on the extended seeding logic
-                for (int i = 0; i < 20; i++)
+                var editorial = cls.Kind == ObjectKind.Blog ||
+                    cls.Kind == ObjectKind.Document && cls.Renderer is null;
+                var curated = editorial || cls.Workspace.Key == "ACME" ||
+                    cls.Name is "Hiring" or "SalaryReview" or "SickLeave" or "LeaveRequest" or "Improvement";
+                var count = curated && Scenarios.TryGetValue(cls.Name, out var scenes) ? scenes.Length : 20;
+                var contributors = WorkspaceContributors(directory, cls);
+                var rotation = c / 1000;
+                for (var i = 0; i < count; i++)
                 {
-                    var (summary, description) = GetRandomContentForClass(cls.Name, i);
+                    var scenario = FindScenario(cls.Name, cls.Workspace.Key, i);
+                    var (summary, lead) = scenario is null
+                        ? GetCatalogueContent(cls.Name, cls.Workspace.Key, i)
+                        : (scenario.Title, scenario.Lead);
+                    var description = cls.Renderer == ObjectRenderer.Spreadsheet
+                        ? SeedWorkbook(summary, i)
+                        : SeedProse(lead, scenario?.Detail ?? CatalogueNextStep(cls.Workspace.Key, i), scenario,
+                            scenario is not null && cls.Kind == ObjectKind.Document,
+                            scenario is null ? CatalogueBackground(cls, i) : null);
 
-                    // a spreadsheet document keeps its workbook where prose keeps its text
-                    if (cls.Renderer == ObjectRenderer.Spreadsheet)
+                    var creatorId = contributors.Length > 0 ? (Guid?)contributors[(rotation + i) % contributors.Length] : null;
+                    if (cls.Name == "ProductNews" && i % 2 == 0 && contributors.Contains(VesperId))
                     {
-                        description = SeedWorkbook(summary, i);
+                        creatorId = VesperId;
                     }
 
-                    // blog posts spread over several months, everything else is created "now"
+                    var assigneeId = cls.Kind == ObjectKind.Blog || i % 5 == 4 || contributors.Length == 0
+                        ? null
+                        : (Guid?)contributors[(rotation + i + i / 5 + 1) % contributors.Length];
                     var created = cls.Kind == ObjectKind.Blog
-                        ? DateTime.UtcNow.AddDays(-11 * i).AddHours(-i)
-                        : DateTime.UtcNow;
+                        ? DateTime.UtcNow.AddDays(cls.Name == "ProductNews" ? -1 - 4 * i : -2 - 27 * i)
+                        : DateTime.UtcNow.AddDays(i - 25);
 
                     var entity = new Model.Entities.Object
                     {
@@ -81,10 +94,10 @@ namespace KleeneStar.Seeder
                         WorkspaceId = cls.WorkspaceId,
                         ClassId = cls.Id,
                         CreatorId = creatorId,
-                        AssigneeId = i % 4 == 0 ? creatorId : null,
+                        AssigneeId = assigneeId,
                         UpdaterId = creatorId,
                         Created = created,
-                        Updated = created
+                        Updated = created.AddHours(5)
                     };
 
                     // documents form a page tree: a few roots, the rest nested beneath them
@@ -122,17 +135,55 @@ namespace KleeneStar.Seeder
         }
 
         /// <summary>
+        /// Loads demo identities and their current team memberships for object attribution.
+        /// </summary>
+        /// <param name="db">The database context containing the company profiles.</param>
+        /// <returns>The seeded participants and their team identifiers.</returns>
+        private static (Guid Id, Guid[] Teams)[] ObjectContributorDirectory(KleeneStarDbContext db)
+        {
+            var ids = GetCompanyProfiles().Select(profile => profile.Id).Concat([MarketerId, SupportId]).ToArray();
+
+            return [.. db.Identities.AsNoTracking().Where(identity => ids.Contains(identity.Id))
+                .Include(identity => identity.GroupMemberships).ThenInclude(membership => membership.Group)
+                .OrderBy(identity => identity.UserName).ToList()
+                .Select(identity => (identity.Id, identity.GroupMemberships.Select(membership => membership.Group.Id).ToArray()))];
+        }
+
+        /// <summary>
+        /// Selects the staff whose teams perform the work of the seeded class.
+        /// </summary>
+        /// <param name="directory">The demo identities and their team memberships.</param>
+        /// <param name="cls">The record class and owning workspace.</param>
+        /// <returns>The eligible identities in directory order.</returns>
+        private static Guid[] WorkspaceContributors((Guid Id, Guid[] Teams)[] directory, Class cls)
+        {
+            var teams = cls.Workspace.Key switch
+            {
+                "ACME" => new[] { ExecutiveTeamId, ProductTeamId, DemoGroupIds[1] },
+                "DEV" when cls.Kind is ObjectKind.Document or ObjectKind.Blog => [PlatformTeamId, ProductTeamId, DemoGroupIds[1]],
+                "DEV" => [PlatformTeamId],
+                "CMDB" => [FieldTeamId, QualityTeamId],
+                "FIN" or "PROC" => [FinanceTeamId],
+                "HR" => [PeopleTeamId],
+                "PM" => [ProductTeamId],
+                _ => [DemoGroupIds[2], FieldTeamId]
+            };
+
+            return [.. directory.Where(identity => identity.Teams.Any(teams.Contains)).Select(identity => identity.Id)];
+        }
+
+        /// <summary>
         /// Generates a name and a thematic description based on the class name.
         /// Returns 20 unique variations per class type for all known classes.
         /// </summary>
         /// <param name="className">The name of the class to generate content for.</param>
+        /// <param name="workspaceKey">The workspace key that gives the catalogue item its context.</param>
         /// <param name="index">The index (0-19) of the item being generated.</param>
         /// <returns>A tuple containing the generated name and description.</returns>
-        private static (string Summary, string Description) GetRandomContentForClass(string className, int index)
+        private static (string Summary, string Description) GetCatalogueContent(string className, string workspaceKey, int index)
         {
             string summary;
             string descriptionPrefix;
-            string lorem = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.";
 
             // define a safe index accessor to avoid out of bounds if array lengths differ
             (string Summary, string Desc) Get(params (string, string)[] items) => items[index % items.Length];
@@ -359,30 +410,6 @@ namespace KleeneStar.Seeder
                         ("Rollback-Pipeline", "Emergency rollback automation.")
                     );
                     break;
-                case "Release":
-                    (summary, descriptionPrefix) = Get(
-                        ("v1.0.0 Initial", "First public release of the platform."),
-                        ("v1.1.0 Feature", "Added user profiles and settings."),
-                        ("v1.1.1 Hotfix", "Fixed critical login bug."),
-                        ("v2.0.0 Major", "Complete UI overhaul."),
-                        ("v2.1.0 Beta", "Beta release for testing new search."),
-                        ("v2.1.0 Stable", "Stable release of search features."),
-                        ("Mobile v3.4", "iOS and Android update."),
-                        ("Backend v5.0", "Migration to .NET 8."),
-                        ("Q1 Rollup", "Quarterly feature rollup."),
-                        ("Security Patch Jan", "January security updates."),
-                        ("API v2 Deprecation", "Removing old endpoints."),
-                        ("Admin Tool v1", "Internal tool release."),
-                        ("Holiday Theme", "Temporary UI theme for holidays."),
-                        ("Performance Pack", "Optimization focused release."),
-                        ("Localization Update", "Added Spanish and French."),
-                        ("Hotfix-Auth", "Fixing OAuth token issue."),
-                        ("Analytics v2", "New dashboard charts."),
-                        ("Payment v3", "SCA compliance update."),
-                        ("Chatbot v1", "Initial AI assistant release."),
-                        ("Legacy Sunset", "Final release for legacy app.")
-                    );
-                    break;
                 case "Task":
                     (summary, descriptionPrefix) = Get(
                         ("Refactor Auth", "Switch authentication to new provider."),
@@ -429,30 +456,6 @@ namespace KleeneStar.Seeder
                         ("Dead Link", "Footer link goes to 404."),
                         ("Session Timeout", "User logged out too quickly."),
                         ("Double Submit", "Form submits twice on click.")
-                    );
-                    break;
-                case "Documentation":
-                    (summary, descriptionPrefix) = Get(
-                        ("API Reference", "Swagger documentation for public API."),
-                        ("User Manual", "Guide for end-users of the portal."),
-                        ("Architecture Diagram", "High-level system design."),
-                        ("Setup Guide", "Developer onboarding instructions."),
-                        ("Database Schema", "ERD diagram of the database."),
-                        ("Deployment Steps", "Checklist for production release."),
-                        ("Style Guide", "UI/UX branding guidelines."),
-                        ("Troubleshooting", "Common issues and fixes."),
-                        ("Release Notes", "Changelog for recent versions."),
-                        ("Security Policy", "Internal security coding standards."),
-                        ("Network Map", "Topology of the infrastructure."),
-                        ("Disaster Plan", "Recovery procedures."),
-                        ("Meeting Notes", "Minutes from architecture review."),
-                        ("Product Spec", "Requirements for new feature."),
-                        ("API Authentication", "How to use OAuth tokens."),
-                        ("Coding Standards", "C# naming conventions."),
-                        ("Git Workflow", "Branching strategy guide."),
-                        ("License File", "Open source license text."),
-                        ("Vendor Docs", "Documentation from third parties."),
-                        ("Tutorial Video", "Script for training video.")
                     );
                     break;
                 case "Sprint":
@@ -1017,35 +1020,10 @@ namespace KleeneStar.Seeder
                     break;
 
                 // --- SD Classes ---
-                case "Announcement":
-                    (summary, descriptionPrefix) = Get(
-                        ("Maintenance Window", "The ticket system will be unavailable Saturday night for database maintenance."),
-                        ("New VPN Portal", "The new VPN self-service portal is live for all employees."),
-                        ("Phishing Warning", "A phishing wave imitating the payroll portal is circulating; do not enter credentials."),
-                        ("Portal Redesign", "The self-service portal received a refreshed navigation and search."),
-                        ("Printer Rollout", "Floor printers are being replaced by the new managed fleet this month."),
-                        ("Password Policy", "Passwords now require twelve characters; existing passwords expire in 30 days."),
-                        ("Extended Hours", "The service desk now answers calls until 8 pm on weekdays."),
-                        ("Patch Tuesday", "This month's Windows updates roll out in three waves starting Monday."),
-                        ("New KB Articles", "Twenty new knowledge-base articles cover the most frequent VPN issues."),
-                        ("Outage Postmortem", "Read the summary of last week's collaboration-platform outage."),
-                        ("Ordering Freeze", "Hardware orders pause during the inventory at the end of the quarter."),
-                        ("MFA Enforcement", "Multi-factor authentication becomes mandatory for all remote logins."),
-                        ("Chat Support Pilot", "A live-chat channel to the service desk starts as a pilot."),
-                        ("Loaner Laptops", "Loaner laptops are now available at the front desk for short-term use."),
-                        ("Wi-Fi Upgrade", "Access points in the conference wing are upgraded to Wi-Fi 6."),
-                        ("Ticket Categories", "Ticket categories were consolidated to speed up triage."),
-                        ("Holiday Coverage", "On-call coverage during the holidays follows the reduced schedule."),
-                        ("New Onboarding Flow", "IT onboarding requests are now bundled into a single request type."),
-                        ("Storage Quota", "Personal drive quotas increase to 50 GB next week."),
-                        ("Feedback Survey", "Tell us how the service desk is doing in the quarterly survey.")
-                    );
-                    break;
                 case "Ticket":
                 case "Incident":
                 case "Problem":
                 case "ServiceRequest":
-                case "Knowledge": // Grouping SD generic content
                     (summary, descriptionPrefix) = Get(
                         ("VPN Timeout", "Connection dropped."),
                         ("Printer Jam", "Hallway printer."),
@@ -1077,7 +1055,7 @@ namespace KleeneStar.Seeder
                     break;
             }
 
-            return (summary, $"{descriptionPrefix} {lorem}");
+            return ($"{summary} · {CatalogueScope(workspaceKey, index)}", descriptionPrefix);
         }
     }
 }

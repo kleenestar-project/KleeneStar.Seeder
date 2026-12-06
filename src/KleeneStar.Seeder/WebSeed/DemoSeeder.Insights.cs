@@ -1,9 +1,8 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using WebExpress.WebUI.WebIcon;
 
 namespace KleeneStar.Seeder
 {
@@ -21,7 +20,7 @@ namespace KleeneStar.Seeder
         /// </param>
         private static void SeedInsights(KleeneStarDbContext db)
         {
-            void add(string id, string name, string description, string icon, string query, string[] views,
+            void add(string id, string name, string description, string iconName, string query, string[] views,
              IEnumerable<DashboardColumn> columns, params string[] categories)
             {
                 AttachWidgetsToColumns(columns);
@@ -35,7 +34,7 @@ namespace KleeneStar.Seeder
                     Type = Insight.DashboardType,
                     Query = query,
                     Description = description,
-                    Icon = ImageIcon.FromString(icon),
+                    Icon = SeedCatalogIcon(iconName),
                     State = InsightState.Active,
                     Categories = [.. db.Categories.Where(x => categories.Contains(x.Name))],
                     Columns = [.. columns],
@@ -56,7 +55,7 @@ namespace KleeneStar.Seeder
                 "A1B2C3D4-E5F6-7890-ABCD-EF1234567890",
                 "Operations Overview",
                 "Dashboard for monitoring key operational metrics and service health.",
-                "/kleenestar/assets/icons/dashboard-ops.svg",
+                "insight-operations",
                 "Workspace.Key = \"SD\"",
                 [InsightViewTypes.Dashboard, InsightViewTypes.Objects, InsightViewTypes.Kanban, InsightViewTypes.Calendar, InsightViewTypes.Reports],
                 [
@@ -87,7 +86,7 @@ namespace KleeneStar.Seeder
                 "B2C3D4E5-F6A7-8901-BCDE-F12345678901",
                 "Engineering Insights",
                 "Dashboard for tracking development progress, build pipelines, and code quality.",
-                "/kleenestar/assets/icons/dashboard-dev.svg",
+                "insight-engineering",
                 "Workspace.Key = \"DEV\"",
                 [InsightViewTypes.Dashboard, InsightViewTypes.Objects, InsightViewTypes.Kanban, InsightViewTypes.Scrum, InsightViewTypes.Gantt, InsightViewTypes.Reports],
                 [
@@ -118,7 +117,7 @@ namespace KleeneStar.Seeder
                 "C3D4E5F6-A7B8-9012-CDEF-123456789012",
                 "Finance Summary",
                 "Dashboard for visualizing budget, costs, and financial KPIs.",
-                "/kleenestar/assets/icons/dashboard-fin.svg",
+                "insight-finance",
                 "Workspace.Key = \"FIN\"",
                 [InsightViewTypes.Dashboard, InsightViewTypes.Objects, InsightViewTypes.Calendar, InsightViewTypes.Reports],
                 [
