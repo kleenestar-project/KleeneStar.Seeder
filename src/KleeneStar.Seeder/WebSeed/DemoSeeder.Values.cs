@@ -243,6 +243,9 @@ namespace KleeneStar.Seeder
                 case FieldType.Reference:
                     return $"REF-{entity.Key}-{sequence:D3}";
 
+                case FieldType.CascadingReference:
+                    return null;
+
                 case FieldType.Workflow:
                     return PickRoundRobin(["new", "in_progress", "done"], sequence);
 

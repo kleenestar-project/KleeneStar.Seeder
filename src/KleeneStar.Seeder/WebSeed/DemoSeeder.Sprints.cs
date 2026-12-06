@@ -2,6 +2,7 @@
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace KleeneStar.Seeder
@@ -28,7 +29,8 @@ namespace KleeneStar.Seeder
         /// <param name="db">The database context. Cannot be null.</param>
         private static void SeedSprints(KleeneStarDbContext db)
         {
-            var today = DateTime.UtcNow.Date;
+            var now = DateTime.UtcNow;
+            var today = now.Date;
 
             foreach (var workspace in db.Workspaces.AsNoTracking().ToList())
             {
@@ -116,6 +118,80 @@ namespace KleeneStar.Seeder
                     entity.StoryPoints = i % 5 == 4
                         ? null
                         : _storyPointScale[i % _storyPointScale.Length];
+                }
+
+                // issues only: documents and blog posts keep the dates their own seed gave them
+                DateSprintHistory(db, completed, [.. objects.Take(completedCount).Where(x => x.Kind == ObjectKind.Issue)], now);
+                DateSprintHistory(db, active, [.. objects.Skip(completedCount).Take(activeCount).Where(x => x.Kind == ObjectKind.Issue)], now);
+            }
+        }
+
+        /// <summary>
+        /// Moves the seeded history of a sprint's objects into the sprint: each object was
+        /// created the day before the sprint started, and its transitions happened one after
+        /// another across the days of the sprint that have passed.
+        /// </summary>
+        /// <remarks>
+        /// The commit chains are written at seeding time, so without this every object of the
+        /// active sprint would have reached its status in the same moment and the measured
+        /// burndown would drop once, today. Only timestamps move; the chains, their order and
+        /// what they replay to stay as they are.
+        /// </remarks>
+        /// <param name="db">The database context.</param>
+        /// <param name="sprint">The sprint.</param>
+        /// <param name="objects">The objects of the sprint, in rank order.</param>
+        /// <param name="now">The moment of seeding.</param>
+        private static void DateSprintHistory(KleeneStarDbContext db, Sprint sprint, IReadOnlyList<Model.Entities.Object> objects, DateTime now)
+        {
+            if (objects.Count == 0 || sprint.Start is not DateTime start)
+            {
+                return;
+            }
+
+            var until = sprint.End is DateTime end && end < now ? end : now.AddHours(-1);
+            var span = until - start;
+
+            if (span <= TimeSpan.Zero)
+            {
+                return;
+            }
+
+            var ids = objects.Select(x => x.Id).ToList();
+            var commits = db.Commits
+                .Where(x => ids.Contains(x.ObjectId))
+                .ToList()
+                .GroupBy(x => x.ObjectId)
+                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.Number).ToList());
+
+            for (var i = 0; i < objects.Count; i++)
+            {
+                var entity = objects[i];
+                var created = start.AddDays(-1).AddMinutes(i * 7);
+
+                // the transition of the i-th object lands at its share of the sprint so far
+                var moved = start + span * ((i + 1d) / (objects.Count + 1d));
+
+                if (entity.Created > created)
+                {
+                    entity.Created = created;
+                }
+
+                if (!commits.TryGetValue(entity.Id, out var chain))
+                {
+                    continue;
+                }
+
+                foreach (var commit in chain)
+                {
+                    var at = commit.Type switch
+                    {
+                        CommitType.Created => entity.Created,
+                        CommitType.Transitioned => moved,
+                        _ => entity.Created.AddHours(2)
+                    };
+
+                    commit.Created = at;
+                    commit.Updated = at;
                 }
             }
         }

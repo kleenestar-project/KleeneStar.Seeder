@@ -632,6 +632,21 @@ namespace KleeneStar.Seeder.Test
 
                 // most objects are estimated, at least one is deliberately left open
                 Assert.Contains(objects, o => o.StoryPoints.HasValue);
+
+                // the issues of the active sprint changed status one after another within the
+                // sprint, so its burndown has a history to measure
+                var issueIds = committed.Where(o => o.Kind == Model.Entities.ObjectKind.Issue).Select(o => o.Id).ToList();
+                var moves = db.Commits
+                    .Where(c => issueIds.Contains(c.ObjectId) && c.Type == Model.Entities.CommitType.Transitioned)
+                    .Select(c => c.Created)
+                    .ToList();
+
+                Assert.All(moves, x => Assert.InRange(x, active.Start.Value, DateTime.UtcNow));
+
+                if (moves.Count > 1)
+                {
+                    Assert.True(moves.Distinct().Count() > 1, "the transitions are spread across the sprint");
+                }
             }
         }
 
