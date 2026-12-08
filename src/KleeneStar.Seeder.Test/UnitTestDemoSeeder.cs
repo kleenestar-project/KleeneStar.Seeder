@@ -900,11 +900,11 @@ namespace KleeneStar.Seeder.Test
 
             // validation: no help page and no help label in the demo data
             Assert.False(db.Objects.Any(x => x.Key.StartsWith("SD-9")));
-            Assert.False(db.ObjectTags.Any(x => x.Name == "Help" || x.Name == "FAQ" || x.Name == "First Steps"));
+            Assert.False(db.ObjectTags.Any(x => x.Name == "help" || x.Name == "faq" || x.Name == "first steps"));
 
             // validation: the pinned area has something to show
             var pinned = db.ObjectTags
-                .Where(x => x.Name == "Pinned")
+                .Where(x => x.Name == "pinned")
                 .Join(db.Objects, tag => tag.ObjectId, obj => obj.Id, (tag, obj) => obj)
                 .ToList();
 
@@ -982,7 +982,7 @@ namespace KleeneStar.Seeder.Test
             Assert.Equal(Model.Entities.WorkspaceState.Archived, db.Objects.AsNoTracking().Single(x => x.Id == seeded.Id).State);
             Assert.False(db.ObjectTags.Any(x => x.ObjectId == seeded.Id));
             Assert.Equal(Model.Entities.WorkspaceState.Active, db.Objects.AsNoTracking().Single(x => x.Id == rewritten.Id).State);
-            Assert.True(db.ObjectTags.Any(x => x.ObjectId == rewritten.Id && x.Name == "FAQ"));
+            Assert.True(db.ObjectTags.Any(x => x.ObjectId == rewritten.Id && x.Name == "faq"));
         }
 
         /// <summary>
