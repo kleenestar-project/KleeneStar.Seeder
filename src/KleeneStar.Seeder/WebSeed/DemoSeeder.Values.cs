@@ -228,6 +228,13 @@ namespace KleeneStar.Seeder
 
             switch (field.FieldType)
             {
+                case FieldType.Estimate:
+                    // story points on the usual scale; every fifth entry is left unestimated so
+                    // the backlog also shows the empty state
+                    return sequence % 5 == 4
+                        ? null
+                        : _storyPointScale[sequence % _storyPointScale.Length].ToString(CultureInfo.InvariantCulture);
+
                 case FieldType.Boolean:
                     return ((sequence % 2) == 0) ? "true" : "false";
 
@@ -281,6 +288,11 @@ namespace KleeneStar.Seeder
                     return $"{field.Name} for {entity.Key}";
             }
         }
+
+        /// <summary>
+        /// Story-point scale used to estimate the seeded objects, applied round-robin.
+        /// </summary>
+        private static readonly int[] _storyPointScale = [1, 2, 3, 5, 8, 13];
 
         /// <summary>
         /// Returns the sample at <c>index % options.Count</c> from the supplied options.

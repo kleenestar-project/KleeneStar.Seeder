@@ -3,7 +3,6 @@ using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace KleeneStar.Seeder
@@ -99,8 +98,6 @@ namespace KleeneStar.Seeder
                 AddSystemChange(genesis, "state", null, entity.State.ToString());
                 AddSystemChange(genesis, "kind", null, entity.Kind);
                 AddSystemChange(genesis, "parent", null, entity.ParentId?.ToString());
-                AddSystemChange(genesis, "sprint", null, entity.SprintId?.ToString());
-                AddSystemChange(genesis, "storypoints", null, entity.StoryPoints?.ToString(CultureInfo.InvariantCulture));
 
                 foreach (var value in values.OrderBy(x => fieldsById.TryGetValue(x.FieldId, out var f) ? f.Name : string.Empty))
                 {

@@ -597,9 +597,10 @@ namespace KleeneStar.Seeder.Test
 
         /// <summary>
         /// Verifies that the sprints are seeded: every workspace gets one completed, one
-        /// active and one planned sprint, a share of the workspace objects is committed
-        /// to the completed and active sprints with dense 1-based ranks per group, and
-        /// most objects carry a story-point estimate.
+        /// active and one planned sprint, a share of the workspace issues is committed
+        /// to the completed and active sprints through planning rows with dense 1-based
+        /// ranks per group, no other kind is planned, and most estimate fields carry
+        /// story points.
         /// </summary>
         [Fact]
         public async Task SeedSprints()
@@ -629,30 +630,32 @@ namespace KleeneStar.Seeder.Test
 
                 var active = sprints.Single(s => s.State == Model.Entities.SprintState.Active);
 
-                // the home page is the workspace's front page, not planned work
-                var objects = db.Objects.Where(o => o.WorkspaceId == workspace.Id && o.Id != workspace.HomeId).ToList();
+                // only issues are planned work; documents and blog posts have no planning
+                var objects = db.Objects.Where(o => o.WorkspaceId == workspace.Id).ToList();
+                var plannings = db.ObjectPlannings.ToList()
+                    .Where(p => objects.Any(o => o.Id == p.ObjectId))
+                    .ToDictionary(p => p.ObjectId);
 
-                if (objects.Count == 0)
+                Assert.All(plannings.Keys, id => Assert.Equal(Model.Entities.ObjectKind.Issue, objects.Single(o => o.Id == id).Kind));
+
+                if (plannings.Count == 0)
                 {
                     continue;
                 }
 
-                // the active sprint carries objects, the backlog is non-empty, and the
+                // the active sprint carries issues, the backlog is non-empty, and the
                 // ranks per group are dense and 1-based
-                var committed = objects.Where(o => o.SprintId == active.Id).OrderBy(o => o.SprintRank).ToList();
-                var backlog = objects.Where(o => o.SprintId == null).OrderBy(o => o.SprintRank).ToList();
+                var committed = plannings.Values.Where(p => p.SprintId == active.Id).OrderBy(p => p.Rank).ToList();
+                var backlog = plannings.Values.Where(p => p.SprintId == null).OrderBy(p => p.Rank).ToList();
 
                 Assert.NotEmpty(committed);
                 Assert.NotEmpty(backlog);
-                Assert.Equal(Enumerable.Range(1, committed.Count), committed.Select(o => o.SprintRank));
-                Assert.Equal(Enumerable.Range(1, backlog.Count), backlog.Select(o => o.SprintRank));
-
-                // most objects are estimated, at least one is deliberately left open
-                Assert.Contains(objects, o => o.StoryPoints.HasValue);
+                Assert.Equal(Enumerable.Range(1, committed.Count), committed.Select(p => p.Rank));
+                Assert.Equal(Enumerable.Range(1, backlog.Count), backlog.Select(p => p.Rank));
 
                 // the issues of the active sprint changed status one after another within the
                 // sprint, so its burndown has a history to measure
-                var issueIds = committed.Where(o => o.Kind == Model.Entities.ObjectKind.Issue).Select(o => o.Id).ToList();
+                var issueIds = committed.Select(p => p.ObjectId).ToList();
                 var moves = db.Commits
                     .Where(c => issueIds.Contains(c.ObjectId) && c.Type == Model.Entities.CommitType.Transitioned)
                     .Select(c => c.Created)
@@ -665,6 +668,13 @@ namespace KleeneStar.Seeder.Test
                     Assert.True(moves.Distinct().Count() > 1, "the transitions are spread across the sprint");
                 }
             }
+
+            // most estimate fields carry story points, some are deliberately left open
+            var estimateFields = db.Fields.Where(f => f.FieldType == Model.Entities.FieldType.Estimate).Select(f => f.Id).ToList();
+            var estimates = db.Values.Where(v => estimateFields.Contains(v.FieldId)).Select(v => v.Data).ToList();
+
+            Assert.NotEmpty(estimates);
+            Assert.All(estimates, x => Assert.True(int.TryParse(x, out var points) && points > 0, $"'{x}' is no story point estimate"));
         }
 
         /// <summary>

@@ -9,22 +9,17 @@ namespace KleeneStar.Seeder
 {
     /// <summary>
     /// Seeds demo <see cref="Sprint"/> iterations for every workspace and commits a
-    /// share of each workspace's objects to them, so the Scrum backlog and sprint
+    /// share of each workspace's issues to them, so the Scrum backlog and sprint
     /// views are populated from the very first launch.
     /// </summary>
     public static partial class DemoSeeder
     {
         /// <summary>
-        /// Story-point scale used to estimate the seeded objects, applied round-robin.
-        /// </summary>
-        private static readonly int[] _storyPointScale = [1, 2, 3, 5, 8, 13];
-
-        /// <summary>
         /// Creates one completed, one active and one planned sprint per workspace and
-        /// distributes the workspace's objects across the completed sprint, the active
-        /// sprint and the product backlog. Ranks are dense and 1-based per group;
-        /// most objects receive a story-point estimate, every fifth is left
-        /// unestimated so the UI also shows the empty state.
+        /// distributes the workspace's issues across the completed sprint, the active
+        /// sprint and the product backlog through planning rows. Ranks are dense and
+        /// 1-based per group. The estimates are no part of the planning: they are the
+        /// values of the estimate fields, written with the other values.
         /// </summary>
         /// <param name="db">The database context. Cannot be null.</param>
         private static void SeedSprints(KleeneStarDbContext db)
@@ -80,11 +75,11 @@ namespace KleeneStar.Seeder
                 db.Sprints.Add(active);
                 db.Sprints.Add(planned);
 
-                // deterministic distribution: the first fifth of the objects went into
+                // deterministic distribution: the first fifth of the issues went into
                 // the completed sprint, the next third runs in the active sprint, the
-                // rest waits in the product backlog
+                // rest waits in the product backlog; documents and blog posts are not planned
                 var objects = db.Objects
-                    .Where(x => x.WorkspaceId == workspace.Id)
+                    .Where(x => x.WorkspaceId == workspace.Id && x.Kind == ObjectKind.Issue)
                     .OrderBy(x => x.Key)
                     .ToList();
 
@@ -97,32 +92,28 @@ namespace KleeneStar.Seeder
 
                 for (var i = 0; i < objects.Count; i++)
                 {
-                    var entity = objects[i];
+                    var planning = new ObjectPlanning { ObjectId = objects[i].Id };
 
                     if (i < completedCount)
                     {
-                        entity.SprintId = completed.Id;
-                        entity.SprintRank = ++completedRank;
+                        planning.SprintId = completed.Id;
+                        planning.Rank = ++completedRank;
                     }
                     else if (i < completedCount + activeCount)
                     {
-                        entity.SprintId = active.Id;
-                        entity.SprintRank = ++activeRank;
+                        planning.SprintId = active.Id;
+                        planning.Rank = ++activeRank;
                     }
                     else
                     {
-                        entity.SprintId = null;
-                        entity.SprintRank = ++backlogRank;
+                        planning.Rank = ++backlogRank;
                     }
 
-                    entity.StoryPoints = i % 5 == 4
-                        ? null
-                        : _storyPointScale[i % _storyPointScale.Length];
+                    db.ObjectPlannings.Add(planning);
                 }
 
-                // issues only: documents and blog posts keep the dates their own seed gave them
-                DateSprintHistory(db, completed, [.. objects.Take(completedCount).Where(x => x.Kind == ObjectKind.Issue)], now);
-                DateSprintHistory(db, active, [.. objects.Skip(completedCount).Take(activeCount).Where(x => x.Kind == ObjectKind.Issue)], now);
+                DateSprintHistory(db, completed, [.. objects.Take(completedCount)], now);
+                DateSprintHistory(db, active, [.. objects.Skip(completedCount).Take(activeCount)], now);
             }
         }
 

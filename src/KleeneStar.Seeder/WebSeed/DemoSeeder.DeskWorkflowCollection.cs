@@ -134,8 +134,6 @@ namespace KleeneStar.Seeder
                 position++;
             }
 
-            var rank = db.Objects.Where(candidate => candidate.WorkspaceId == cls.WorkspaceId && candidate.SprintId == null)
-                .Select(candidate => (int?)candidate.SprintRank).Max() ?? 0;
             var created = DateTime.UtcNow.AddHours(-6);
             var author = db.Identities.Any(identity => identity.Id == VesperId) ? VesperId : (Guid?)null;
             var record = new Model.Entities.Object
@@ -146,7 +144,6 @@ namespace KleeneStar.Seeder
                 WorkspaceId = cls.WorkspaceId,
                 Workspace = cls.Workspace,
                 Kind = ObjectKind.Blog,
-                SprintRank = rank + 1,
                 State = WorkspaceState.Active,
                 Icon = cls.Icon,
                 Summary = announcement.Title,
