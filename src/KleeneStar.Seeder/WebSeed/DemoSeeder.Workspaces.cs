@@ -17,6 +17,26 @@ namespace KleeneStar.Seeder
         private const string AcmeWorkspaceKeyId = "8579F5B6-2A37-4A2C-9C4B-10D3890BC95D";
 
         /// <summary>
+        /// The stable database identifier of the abstract development workspace.
+        /// </summary>
+        private const string DevelopmentWorkspaceId = "660E9B11-2D54-4A36-84F9-F3BF5C78B748";
+
+        /// <summary>
+        /// The stable database identifier of the software development department.
+        /// </summary>
+        private const string SoftwareWorkspaceId = "E190A101-FE66-4157-85EA-F30E52663131";
+
+        /// <summary>
+        /// The stable database identifier of the platform engineering department.
+        /// </summary>
+        private const string PlatformWorkspaceId = "E190A102-FE66-4157-85EA-F30E52663131";
+
+        /// <summary>
+        /// The stable database identifier of the software quality department.
+        /// </summary>
+        private const string QualityWorkspaceId = "E190A103-FE66-4157-85EA-F30E52663131";
+
+        /// <summary>
         /// The generic product icon used for ACME by the previous seed.
         /// </summary>
         private const string FormerAcmeIcon = "/kleenestar/assets/icons/pm.svg";
@@ -36,10 +56,24 @@ namespace KleeneStar.Seeder
         /// </param>
         private static void SeedWorkspaces(KleeneStarDbContext db)
         {
-            // helper to add a workspace with optional tenants and categories
+            /// <summary>
+            /// Adds a workspace with its configuration and inheritance settings.
+            /// </summary>
+            /// <param name="id">The stable workspace identifier.</param>
+            /// <param name="name">The workspace name.</param>
+            /// <param name="key">The workspace key.</param>
+            /// <param name="description">The workspace description.</param>
+            /// <param name="icon">The workspace icon URI.</param>
+            /// <param name="state">The workspace lifecycle state.</param>
+            /// <param name="accessModifier">The visibility of the workspace.</param>
+            /// <param name="isSealed">Whether the workspace forbids inheritance.</param>
+            /// <param name="isAbstract">Whether the workspace serves as a base for other workspaces.</param>
+            /// <param name="inheritedId">The identifier of the base workspace, if any.</param>
+            /// <param name="tenantNames">The names of the assigned tenants.</param>
+            /// <param name="categories">The names of the assigned categories.</param>
             void add(string id, string name, string key, string description, string icon,
                 WorkspaceState state, WorkspaceAccessModifier accessModifier = WorkspaceAccessModifier.Private,
-                bool isSealed = false, string inheritedId = null,
+                bool isSealed = false, bool isAbstract = false, string inheritedId = null,
                 string[] tenantNames = null,
                 params string[] categories) =>
                 db.Workspaces.Add(new Workspace
@@ -52,6 +86,7 @@ namespace KleeneStar.Seeder
                     Icon = ImageIcon.FromString(icon),
                     AccessModifier = accessModifier,
                     Sealed = isSealed,
+                    Abstract = isAbstract,
                     InheritedId = inheritedId != null ? Guid.Parse(inheritedId) : null,
                     Categories = [.. db.Categories.Where(x => categories.Contains(x.Name))],
                     Tenants = tenantNames != null
@@ -87,13 +122,53 @@ namespace KleeneStar.Seeder
 
             add
             (
-                "660E9B11-2D54-4A36-84F9-F3BF5C78B748",
-                "Software Development",
+                DevelopmentWorkspaceId,
+                "Development",
                 "DEV",
-                "Platform & Firmware builds ParadeDesk. Keep rehearsal defects, acceptance evidence and release notes together.",
+                "Development defines shared classes for Software Development, Platform Engineering and Software Quality.",
                 "/kleenestar/assets/icons/dev.svg",
                 WorkspaceState.Active,
                 accessModifier: WorkspaceAccessModifier.Internal,
+                isAbstract: true,
+                categories: ["Engineering"]
+            );
+
+            add
+            (
+                SoftwareWorkspaceId,
+                "Software Development",
+                "DEVSW",
+                "Software Development implements ParadeDesk features and publishes release notes and technical guides.",
+                "/kleenestar/assets/icons/dev.svg",
+                WorkspaceState.Active,
+                accessModifier: WorkspaceAccessModifier.Internal,
+                inheritedId: DevelopmentWorkspaceId,
+                categories: ["Engineering"]
+            );
+
+            add
+            (
+                PlatformWorkspaceId,
+                "Platform Engineering",
+                "DEVPLAT",
+                "Platform Engineering maintains source repositories and build pipelines for the showroom software.",
+                "/kleenestar/assets/icons/dev.svg",
+                WorkspaceState.Active,
+                accessModifier: WorkspaceAccessModifier.Internal,
+                inheritedId: DevelopmentWorkspaceId,
+                categories: ["Engineering"]
+            );
+
+            add
+            (
+                QualityWorkspaceId,
+                "Software Quality",
+                "DEVQA",
+                "Software Quality reproduces defects and verifies acceptance criteria for ParadeDesk releases.",
+                "/kleenestar/assets/icons/dev.svg",
+                WorkspaceState.Active,
+                accessModifier: WorkspaceAccessModifier.Internal,
+                inheritedId: DevelopmentWorkspaceId,
                 categories: ["Engineering"]
             );
 
@@ -158,6 +233,16 @@ namespace KleeneStar.Seeder
                 tenantNames: ["Acme Corp", "Globex Inc", "Initech"],
                 categories: ["Support"]
             );
+        }
+
+        /// <summary>
+        /// Returns the key used to select shared engineering seed content for a workspace.
+        /// </summary>
+        /// <param name="workspace">The workspace receiving demo content.</param>
+        /// <returns>The shared development key or the workspace's own key.</returns>
+        private static string SeedContentWorkspaceKey(Workspace workspace)
+        {
+            return workspace?.InheritedId == Guid.Parse(DevelopmentWorkspaceId) ? "DEV" : workspace?.Key;
         }
 
         /// <summary>

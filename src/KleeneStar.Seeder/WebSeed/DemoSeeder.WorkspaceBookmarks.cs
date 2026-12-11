@@ -47,7 +47,7 @@ namespace KleeneStar.Seeder
 
             // newest visit first; "SD" and "CMDB" are also pinned as favorites
             add("SD", favorite: true, recencyHours: 1);
-            add("DEV", favorite: false, recencyHours: 3);
+            add("DEVSW", favorite: false, recencyHours: 3);
             add("CMDB", favorite: true, recencyHours: 8);
             add("FIN", favorite: false, recencyHours: 30);
             add("HR", favorite: false, recencyHours: 50);

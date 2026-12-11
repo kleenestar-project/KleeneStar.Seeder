@@ -87,7 +87,7 @@ namespace KleeneStar.Seeder
                 "Engineering Insights",
                 "Dashboard for tracking development progress, build pipelines, and code quality.",
                 "insight-engineering",
-                "Workspace.Key = \"DEV\"",
+                "Workspace.Key = \"DEV\" OR Workspace.Key = \"DEVSW\" OR Workspace.Key = \"DEVPLAT\" OR Workspace.Key = \"DEVQA\"",
                 [InsightViewTypes.Dashboard, InsightViewTypes.Objects, InsightViewTypes.Kanban, InsightViewTypes.Scrum, InsightViewTypes.Gantt, InsightViewTypes.Reports],
                 [
                     new DashboardColumn

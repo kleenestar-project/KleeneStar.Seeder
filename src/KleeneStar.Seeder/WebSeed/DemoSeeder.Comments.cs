@@ -120,7 +120,7 @@ namespace KleeneStar.Seeder
 
             if (variant > 1)
             {
-                var (reviewer, review) = obj.Workspace.Key switch
+                var (reviewer, review) = SeedContentWorkspaceKey(obj.Workspace) switch
                 {
                     "HR" => ("ingrid.falk", "Add the agreed date to this record. Keep the department handover limited to what colleagues need to do."),
                     "FIN" or "PROC" => ("henk.bakker", "Please record the reference used for reconciliation so invoices and receipts can be traced separately."),
@@ -301,7 +301,7 @@ namespace KleeneStar.Seeder
                 "Set up a Window Parade demonstration" =>
                     ("jun.tanaka", "Please keep the paper lap step. The A03 test needs a timestamp from outside the board for comparison.",
                      "elif.demir", "The guide now asks the host to confirm the flag returned to the brass post before checking the board."),
-                _ => obj.Workspace.Key switch
+                _ => SeedContentWorkspaceKey(obj.Workspace) switch
                 {
                     "DEV" => ("freya.adler", $"I added {obj.Summary} to the next engineering review. I will bring the build and fixture details.",
                         "declan.byrne", "Send the expected result with the build number so I can check the same case on the bench."),

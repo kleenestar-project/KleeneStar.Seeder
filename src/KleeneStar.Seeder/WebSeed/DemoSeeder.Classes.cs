@@ -15,7 +15,22 @@ namespace KleeneStar.Seeder
         /// <param name="db">The database context.</param>
         private static void SeedClasses(KleeneStarDbContext db)
         {
-            void add(string id, string name, string description, string iconName, string workspaceId, bool isAbstract = false, bool isSealed = false, AccessModifier accessModifier = AccessModifier.Public, bool portalVisible = false, string kind = ObjectKind.Issue, string renderer = null)
+            /// <summary>
+            /// Adds a class definition to its workspace.
+            /// </summary>
+            /// <param name="id">The stable class identifier.</param>
+            /// <param name="name">The class name.</param>
+            /// <param name="description">The purpose of the class.</param>
+            /// <param name="iconName">The bundled icon name.</param>
+            /// <param name="workspaceId">The identifier of the owning workspace.</param>
+            /// <param name="isAbstract">Whether the class serves only as a base for other classes.</param>
+            /// <param name="isSealed">Whether the class forbids inheritance.</param>
+            /// <param name="accessModifier">The visibility of the class.</param>
+            /// <param name="portalVisible">Whether the class is exposed in the portal.</param>
+            /// <param name="kind">The object kind.</param>
+            /// <param name="renderer">The renderer override, if any.</param>
+            /// <param name="inheritedId">The identifier of the base class, if any.</param>
+            void add(string id, string name, string description, string iconName, string workspaceId, bool isAbstract = false, bool isSealed = false, AccessModifier accessModifier = AccessModifier.Public, bool portalVisible = false, string kind = ObjectKind.Issue, string renderer = null, string inheritedId = null)
                 => db.Classes.Add(new Class
                 {
                     Id = Guid.Parse(id),
@@ -25,6 +40,7 @@ namespace KleeneStar.Seeder
                     Kind = kind,
                     Renderer = renderer,
                     WorkspaceId = Guid.Parse(workspaceId),
+                    InheritedId = inheritedId is null ? null : Guid.Parse(inheritedId),
                     IsAbstract = isAbstract,
                     Sealed = isSealed,
                     AccessModifier = accessModifier,
@@ -32,6 +48,24 @@ namespace KleeneStar.Seeder
                     Created = DateTime.UtcNow,
                     Updated = DateTime.UtcNow
                 });
+
+            /// <summary>
+            /// Adds a shared development class and its concrete department class.
+            /// </summary>
+            /// <param name="baseId">The identifier of the class in the abstract workspace.</param>
+            /// <param name="departmentClassId">The identifier of the concrete class.</param>
+            /// <param name="departmentId">The identifier of the department workspace.</param>
+            /// <param name="name">The name of both classes.</param>
+            /// <param name="description">The purpose of the classes.</param>
+            /// <param name="iconName">The bundled icon name.</param>
+            /// <param name="kind">The object kind.</param>
+            /// <param name="renderer">The renderer override, if any.</param>
+            void addDevelopment(string baseId, string departmentClassId, string departmentId, string name, string description,
+                string iconName, string kind = ObjectKind.Issue, string renderer = null)
+            {
+                add(baseId, name, description, iconName, DevelopmentWorkspaceId, isAbstract: true, kind: kind, renderer: renderer);
+                add(departmentClassId, name, description, iconName, departmentId, kind: kind, renderer: renderer, inheritedId: baseId);
+            }
 
             // workspace: ACME headquarters
             add("8ADCA916-65C7-48CE-AFDA-B96EC78C9853", "ProductNews", AcmeProductNewsDescription, "product-news", AcmeWorkspaceKeyId, kind: ObjectKind.Blog);
@@ -47,18 +81,26 @@ namespace KleeneStar.Seeder
             add("237B8990-4BD2-4606-AC49-9BE35B769EF5", "Vulnerability", "Security vulnerabilities and risk items.", "vulnerability", "D651799A-690E-4CFF-AE0C-D3341CA3BBB4");
             add("969A4DAF-6B4D-4908-BA94-E4A46FD97BD0", "ChangeRequest", "Requests for configuration changes.", "change-request", "D651799A-690E-4CFF-AE0C-D3341CA3BBB4");
 
-            // workspace: Software Development (DEV)
-            add("4411D773-811A-4242-95CC-22CFC9B78CDA", "Repository", "Source code repositories.", "repository", "660E9B11-2D54-4A36-84F9-F3BF5C78B748");
-            add("B95B82D2-4C70-4908-ABF6-2525F9AC378B", "BuildPipeline", "Automated build pipelines.", "build-pipeline", "660E9B11-2D54-4A36-84F9-F3BF5C78B748");
-            add("41BF8EF5-03B8-4CCD-8666-83D91450ABC5", "Release", "Release management and deployment.", "release", "660E9B11-2D54-4A36-84F9-F3BF5C78B748", kind: ObjectKind.Blog);
-            add("0657665A-051F-4DB5-A782-265A1FE373DD", "Task", "Development tasks and work items.", "task", "660E9B11-2D54-4A36-84F9-F3BF5C78B748");
-            add("C43355BF-2EE1-4B0C-8632-9F9C17FDCAF4", "Bug", "Bug tracking and issue management.", "bug", "660E9B11-2D54-4A36-84F9-F3BF5C78B748");
-            add("1CF19C71-6FFA-4006-8014-929D3D0079F8", "Documentation", "Technical documentation and specs.", "documentation", "660E9B11-2D54-4A36-84F9-F3BF5C78B748", kind: ObjectKind.Document);
+            // shared development classes and their department specializations
+            addDevelopment("4411D773-811A-4242-95CC-22CFC9B78CDA", "E190A201-FE66-4157-85EA-F30E52663131", PlatformWorkspaceId,
+                "Repository", "Source code repositories.", "repository");
+            addDevelopment("B95B82D2-4C70-4908-ABF6-2525F9AC378B", "E190A202-FE66-4157-85EA-F30E52663131", PlatformWorkspaceId,
+                "BuildPipeline", "Automated build pipelines.", "build-pipeline");
+            addDevelopment("41BF8EF5-03B8-4CCD-8666-83D91450ABC5", "E190A203-FE66-4157-85EA-F30E52663131", SoftwareWorkspaceId,
+                "Release", "Release management and deployment.", "release", kind: ObjectKind.Blog);
+            addDevelopment("0657665A-051F-4DB5-A782-265A1FE373DD", "E190A204-FE66-4157-85EA-F30E52663131", SoftwareWorkspaceId,
+                "Task", "Development tasks and work items.", "task");
+            addDevelopment("C43355BF-2EE1-4B0C-8632-9F9C17FDCAF4", "E190A205-FE66-4157-85EA-F30E52663131", QualityWorkspaceId,
+                "Bug", "Bug tracking and issue management.", "bug");
+            addDevelopment("1CF19C71-6FFA-4006-8014-929D3D0079F8", "E190A206-FE66-4157-85EA-F30E52663131", SoftwareWorkspaceId,
+                "Documentation", "Technical documentation and specs.", "documentation", kind: ObjectKind.Document);
             // the same kind as Documentation - it stands in the same page tree - but filed
             // through the input mask of its forms instead of written as prose, so the seed
             // carries one class of every renderer the core ships
-            add("7B2F91C4-3A65-4E0D-9C87-15D4E8A6032B", "Specification", "Specification sheets captured through a structured input mask.", "specification", "660E9B11-2D54-4A36-84F9-F3BF5C78B748", kind: ObjectKind.Document, renderer: ObjectRenderer.Form);
-            add("D3F7D136-F214-4E4C-8CB5-9F43659F46A7", "Sprint", "Agile sprint planning and tracking.", "sprint", "660E9B11-2D54-4A36-84F9-F3BF5C78B748");
+            addDevelopment("7B2F91C4-3A65-4E0D-9C87-15D4E8A6032B", "E190A207-FE66-4157-85EA-F30E52663131", QualityWorkspaceId,
+                "Specification", "Specification sheets captured through a structured input mask.", "specification", kind: ObjectKind.Document, renderer: ObjectRenderer.Form);
+            addDevelopment("D3F7D136-F214-4E4C-8CB5-9F43659F46A7", "E190A208-FE66-4157-85EA-F30E52663131", SoftwareWorkspaceId,
+                "Sprint", "Agile sprint planning and tracking.", "sprint");
 
             // workspace: Finance and Controlling (FIN)
             add("9BDF73BB-9777-4FA5-9335-DA00A55D5337", "Budget", "Budget planning and allocation.", "budget", "9994445E-FDBE-42E2-A3A0-65DF13CB453B");

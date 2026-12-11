@@ -9,7 +9,7 @@ plugin adds everything that exists only to demonstrate or test the product.
 |Written by                                          |Data
 |----------------------------------------------------|-------------------------------------------------------------------
 |`KleeneStar.Model` (`KleeneStarDbSeeder.SeedAsync`) |maintenance record, branding record, administrators group (`Group.AdministratorsId`), built-in groups (`Group.AuthenticatedId`, `Group.AnonymousId`), administrator account (`KleeneStarDbSeeder.AdministratorId`, user `admin`, password `KleeneStarDbSeeder.InitialPassword`), password placeholder upgrade, status categories (ToDo, InProgress, Waiting, Done), relation catalog (eight `ObjectRelationType` rows), audit genesis event |
-|`KleeneStar.Seeder` (`DemoSeeder.SeedAsync`)        |workspace categories, tenants, ACME teams and demo profiles, deputy of the administrator, eight workspaces (`DemoSeeder.DemoWorkspaceIds`) with team grants, classes, fields, forms, security levels, templates, priorities, statuses, workflows, objects, object classifications, values, commits, labels, shares and watchers, pinned landing documents, insights, object views, sprints (the history of their issues dated into the sprint, so the burndown has moments to measure), saved searches, workspace bookmarks, calendars, SLA policies, comments, attachments, object relations, workspace home pages, audit event of the demo run
+|`KleeneStar.Seeder` (`DemoSeeder.SeedAsync`)        |workspace categories, tenants, ACME teams and demo profiles, deputy of the administrator, eleven workspaces (`DemoSeeder.DemoWorkspaceIds`) with team grants, classes, fields, forms, security levels, templates, priorities, statuses, workflows, objects, object classifications, values, commits, labels, shares and watchers, pinned landing documents, insights, object views, sprints (the history of their issues dated into the sprint, so the burndown has moments to measure), saved searches, workspace bookmarks, calendars, SLA policies, comments, attachments, object relations, workspace home pages, audit event of the demo run
 
 ## ACME demo company
 
@@ -26,9 +26,15 @@ The demo contains fourteen illustrated blog posts, fourteen operational guides a
 fictional ACME software including ParadeDesk, BenchLedger, BayTwin, ShiftSlate and StudioRoute. The guides use the editor's table of
 contents add-on. Threads vary in length and demonstrate formatted replies, inline photographs and a linked press card.
 Sample records also carry CSV and text attachments. Class and insight icons use bundled white pictograms on a shared
-colour background, with a different symbol for each class and insight. HR includes dedicated hiring, salary review, sick leave,
+colour background. The development classes reuse their base class symbols, and the development home pages share a symbol.
+HR includes dedicated hiring, salary review, sick leave,
 vacation and employee improvement workflows with their own forms. The software development and
 finance workspaces also retain structured specifications and workbook documents.
+
+The development workspace illustrates workspace inheritance in a fresh demo store. The abstract
+`DEV` workspace owns the shared class definitions. Software Development (`DEVSW`), Platform
+Engineering (`DEVPLAT`) and Software Quality (`DEVQA`) each inherit directly from `DEV`.
+Their concrete classes derive from the shared classes and hold the operational demo records.
 
 The ACME issue overview carries two reporting tabs. Revenue covers five completed calendar fiscal years, and
 Product Forecast covers the current year and two following years. All amounts are fictional and shown in

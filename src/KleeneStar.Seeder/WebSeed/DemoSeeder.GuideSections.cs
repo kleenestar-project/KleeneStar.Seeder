@@ -39,7 +39,7 @@ namespace KleeneStar.Seeder
                 ("Executive Office", ExecutiveGuideIntroduction),
                 ("HR · Human Resources", "Ingrid Falk owns hiring, compensation reviews and employee policy. Nadine coordinates operational coverage and Imani runs workplace improvement trials. Use the HR workspace for individual personnel records."),
                 ("SD · Service Desk", "Owen van Dijk runs the support rota and assigns the owner of open incidents. Send SD the task, site and date needed for provisioning. The department handles staff support and the fictional depot rehearsal, including overnight handovers."),
-                ("DEV · Development", "Ravi Mehta leads software and firmware. His team runs BayTwin and the ParadeDesk bench, and owns technical verification. File reproducible defects in DEV with the build, fixture and expected result."),
+                ("DEV · Development", "Ravi Mehta leads software and firmware. His team runs BayTwin and the ParadeDesk bench, and owns technical verification. Include the build, fixture and expected result in reports of reproducible defects."),
                 ("FIN · Finance", "Henk Bakker owns budget approval and financial reconciliation. Finance records the spend decision and checks the match between the invoice and receipt before payment."),
                 ("PROD · Product", "Mara Voss runs Product Delivery. Her team turns comments from showroom visitors into sample revisions and works with Communications on photography and launch copy. The team works in Product Management."),
                 ("PROC · Procurement", "Willem Smit owns supplier quotes, lead times and receiving coordination. Procurement follows a purchase through to its delivery and passes the matched evidence to Finance.")

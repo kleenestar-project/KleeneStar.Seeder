@@ -33,7 +33,7 @@ namespace KleeneStar.Seeder
             foreach (var cls in classes)
             {
                 // get the specific priority templates for the current class and workspace
-                var templates = GetPriorityTemplatesForClassAndWorkspace(cls.Name, cls.Workspace.Key);
+                var templates = GetPriorityTemplatesForClassAndWorkspace(cls.Name, SeedContentWorkspaceKey(cls.Workspace));
 
                 var order = 0;
 

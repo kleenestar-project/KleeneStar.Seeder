@@ -8,14 +8,14 @@ using System.Linq;
 namespace KleeneStar.Seeder
 {
     /// <summary>
-    /// Seeds demo <see cref="Sprint"/> iterations for every workspace and commits a
+    /// Seeds demo <see cref="Sprint"/> iterations for concrete workspaces and commits a
     /// share of each workspace's issues to them, so the Scrum backlog and sprint
     /// views are populated from the very first launch.
     /// </summary>
     public static partial class DemoSeeder
     {
         /// <summary>
-        /// Creates one completed, one active and one planned sprint per workspace and
+        /// Creates one completed, one active and one planned sprint per concrete workspace and
         /// distributes the workspace's issues across the completed sprint, the active
         /// sprint and the product backlog through planning rows. Ranks are dense and
         /// 1-based per group. The estimates are no part of the planning: they are the
@@ -27,7 +27,7 @@ namespace KleeneStar.Seeder
             var now = DateTime.UtcNow;
             var today = now.Date;
 
-            foreach (var workspace in db.Workspaces.AsNoTracking().ToList())
+            foreach (var workspace in db.Workspaces.AsNoTracking().Where(x => !x.Abstract).ToList())
             {
                 var completed = new Sprint
                 {

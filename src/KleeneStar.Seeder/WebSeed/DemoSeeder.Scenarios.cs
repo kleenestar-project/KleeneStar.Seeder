@@ -440,7 +440,7 @@ namespace KleeneStar.Seeder
         /// <returns>The background paragraph for the current workstream.</returns>
         private static string CatalogueBackground(Class cls, int index)
         {
-            var scope = CatalogueScope(cls.Workspace.Key, index);
+            var scope = CatalogueScope(SeedContentWorkspaceKey(cls.Workspace), index);
             var context = cls.Name switch
             {
                 "Incident" or "Ticket" => "Reconstruct the timeline in the depot's local time and record whether a second room saw the same symptom. If the team has already switched to a manual check, note who is taking the readings and when the next handover is due.",

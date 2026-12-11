@@ -25,6 +25,27 @@ namespace KleeneStar.Seeder
         private const string EarlierAcmeWelcome = "<p>Welcome to ACME Headquarters. Dr. Vesper Null founded a premium desk company to pursue the harmless conquest of shelf space. Our collection celebrates excellent workmanship and delightful nonessential rituals.</p>";
 
         /// <summary>
+        /// Introduces the abstract development workspace and its departments.
+        /// </summary>
+        private const string DevelopmentBaseHome =
+            "<p>Development defines the classes used by the engineering departments.</p>"
+            + "<h2>Software Development</h2><p>DEVSW handles implementation, sprint planning, release notes and documentation.</p>"
+            + "<h2>Platform Engineering</h2><p>DEVPLAT tracks repositories and build pipelines.</p>"
+            + "<h2>Software Quality</h2><p>DEVQA tracks defects and technical specifications.</p>"
+            + "<h2>Class inheritance</h2><p>Choose the matching shared class when adding a department class.</p>"
+            + "<h2>Class maintenance</h2><p>Review changes to the common class structure with the department that uses it.</p>";
+
+        /// <summary>
+        /// Introduces the team that builds ParadeDesk in both layouts of the demo.
+        /// </summary>
+        private const string SoftwareDevelopmentHome =
+            "<p>Platform &amp; Firmware builds ParadeDesk for ACME's showroom rehearsals. Ravi owns the staged release and Freya checks that every lap is recorded once.</p>"
+            + "<h2>Pilot release</h2>"
+            + "<ul><li>Run the one-lap reconnect fixture and compare the export against the paper entry.</li><li>Record the build, expected result and original lap IDs.</li><li>Release to Hamburg first and keep the previous approved build ready.</li></ul>"
+            + "<h2>Useful reading</h2>"
+            + "<p>Start with Set up a Window Parade demonstration and the latest ParadeDesk release notes.</p>";
+
+        /// <summary>
         /// The home pages of the seeded workspaces: the workspace, the id of the <c>Page</c> class
         /// written for a workspace that has no prose document class, its icon and the body.
         /// </summary>
@@ -56,14 +77,32 @@ namespace KleeneStar.Seeder
                 + "<p>If a rehearsal tablet disconnects, ask the host to continue on the paper sheet. Compare the restored board with the sheet before closing the incident.</p>"
             ),
             (
-                "660E9B11-2D54-4A36-84F9-F3BF5C78B748",
+                DevelopmentWorkspaceId,
                 "F260FCCD-31FB-5A13-AD61-E4441F9B4636",
                 "page-dev",
-                "<p>Platform &amp; Firmware builds ParadeDesk for ACME's showroom rehearsals. Ravi owns the staged release and Freya checks that every lap is recorded once.</p>"
-                + "<h2>Pilot release</h2>"
-                + "<ul><li>Run the one-lap reconnect fixture and compare the export against the paper entry.</li><li>Record the build, expected result and original lap IDs.</li><li>Release to Hamburg first and keep the previous approved build ready.</li></ul>"
-                + "<h2>Useful reading</h2>"
-                + "<p>Start with Set up a Window Parade demonstration and the latest ParadeDesk release notes.</p>"
+                SoftwareDevelopmentHome
+            ),
+            (
+                SoftwareWorkspaceId,
+                "E190A301-FE66-4157-85EA-F30E52663131",
+                "page-dev",
+                SoftwareDevelopmentHome
+            ),
+            (
+                PlatformWorkspaceId,
+                "E190A302-FE66-4157-85EA-F30E52663131",
+                "page-dev",
+                "<p>Platform Engineering maintains the source and build infrastructure for ParadeDesk.</p>"
+                + "<h2>Repositories</h2><p>Use a Repository record to identify the source location, maintainers and release branch.</p>"
+                + "<h2>Build pipelines</h2><p>Track build configuration, produced artifacts and verification in a BuildPipeline record.</p>"
+            ),
+            (
+                QualityWorkspaceId,
+                "E190A303-FE66-4157-85EA-F30E52663131",
+                "page-dev",
+                "<p>Software Quality verifies changes against ACME's rehearsal fixtures.</p>"
+                + "<h2>Defect reports</h2><p>Capture reproduction steps, the fixture and the affected build in a Bug record.</p>"
+                + "<h2>Verification criteria</h2><p>Record the acceptance checks for a change in a Specification.</p>"
             ),
             (
                 "D651799A-690E-4CFF-AE0C-D3341CA3BBB4",
@@ -197,7 +236,7 @@ namespace KleeneStar.Seeder
 
                 var host = db.Classes
                     .AsNoTracking()
-                    .Where(x => x.WorkspaceId == workspaceId && x.Kind == ObjectKind.Document && x.State == ClassState.Active)
+                    .Where(x => x.WorkspaceId == workspaceId && x.Kind == ObjectKind.Document && x.State == ClassState.Active && !x.IsAbstract)
                     .Where(x => x.Renderer == null || x.Renderer == "" || x.Renderer == ObjectRenderer.Prose)
                     .OrderBy(x => x.Name)
                     .FirstOrDefault();
@@ -237,7 +276,9 @@ namespace KleeneStar.Seeder
                     Id = Guid.NewGuid(),
                     Key = NextSeedKey(db, workspace),
                     Summary = "Welcome to " + workspace.Name,
-                    Description = ExpandedWorkspaceHome(body, pageIcon),
+                    Description = workspaceId == Guid.Parse(DevelopmentWorkspaceId) && workspace.Abstract
+                        ? DevelopmentBaseHome
+                        : ExpandedWorkspaceHome(body, pageIcon),
                     Icon = host.Icon,
                     Kind = ObjectKind.Document,
                     State = WorkspaceState.Active,

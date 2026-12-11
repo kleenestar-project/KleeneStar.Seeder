@@ -58,6 +58,7 @@ namespace KleeneStar.Seeder
             var classes = db.Classes
                 .Include(c => c.Workspace)
                 .AsNoTracking()
+                .Where(c => !c.IsAbstract && !c.Workspace.Abstract)
                 .ToList();
 
             // the seeded names are unique per workspace, so a workspace-qualified name is enough
@@ -67,7 +68,7 @@ namespace KleeneStar.Seeder
 
             foreach (var cls in classes)
             {
-                foreach (var seed in GetTemplatesForClassAndWorkspace(cls.Name, cls.Workspace?.Key))
+                foreach (var seed in GetTemplatesForClassAndWorkspace(cls.Name, SeedContentWorkspaceKey(cls.Workspace)))
                 {
                     var template = new Template
                     {

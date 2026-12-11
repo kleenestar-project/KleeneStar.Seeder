@@ -8,7 +8,7 @@ namespace KleeneStar.Seeder
 {
     /// <summary>
     /// Seeds the demonstration and test data of KleeneStar: tenants, workspace categories, demo
-    /// groups and accounts, eight workspaces with their classes, fields, forms, workflows,
+    /// groups and accounts, workspaces with their classes, fields, forms, workflows,
     /// priorities, security levels, templates, calendars and SLA policies, and the objects with
     /// values, history, labels, shares, comments, attachments, relations, sprints, views,
     /// insights, saved searches, bookmarks, pinned landing documents and workspace home pages.
@@ -23,12 +23,15 @@ namespace KleeneStar.Seeder
     public static partial class DemoSeeder
     {
         /// <summary>
-        /// The ids of the eight demo workspaces (<see cref="SeedWorkspaces"/>).
+        /// The identifiers of the demo workspaces (<see cref="SeedWorkspaces"/>).
         /// </summary>
         public static readonly Guid[] DemoWorkspaceIds =
         [
             Guid.Parse("D651799A-690E-4CFF-AE0C-D3341CA3BBB4"),
-            Guid.Parse("660E9B11-2D54-4A36-84F9-F3BF5C78B748"),
+            Guid.Parse(DevelopmentWorkspaceId),
+            Guid.Parse(SoftwareWorkspaceId),
+            Guid.Parse(PlatformWorkspaceId),
+            Guid.Parse(QualityWorkspaceId),
             Guid.Parse("9994445E-FDBE-42E2-A3A0-65DF13CB453B"),
             Guid.Parse("8C8F10A2-4A98-4A8C-B0C4-12359CAC3C5F"),
             Guid.Parse("25F04599-C02A-4BEF-80B1-5957FBBB1FED"),

@@ -596,7 +596,7 @@ namespace KleeneStar.Seeder.Test
         }
 
         /// <summary>
-        /// Verifies that the sprints are seeded: every workspace gets one completed, one
+        /// Verifies that the sprints are seeded: every concrete workspace gets one completed, one
         /// active and one planned sprint, a share of the workspace issues is committed
         /// to the completed and active sprints through planning rows with dense 1-based
         /// ranks per group, no other kind is planned, and most estimate fields carry
@@ -619,6 +619,12 @@ namespace KleeneStar.Seeder.Test
             foreach (var workspace in db.Workspaces.ToList())
             {
                 var sprints = db.Sprints.Where(s => s.WorkspaceId == workspace.Id).ToList();
+
+                if (workspace.Abstract)
+                {
+                    Assert.Empty(sprints);
+                    continue;
+                }
 
                 // one sprint per lifecycle state, exactly one active
                 Assert.Equal(3, sprints.Count);

@@ -56,6 +56,47 @@ namespace KleeneStar.Seeder.Test
         }
 
         /// <summary>
+        /// Verifies that development departments inherit the abstract workspace and hold its operational demo records.
+        /// </summary>
+        [Fact]
+        public async Task DevelopmentDepartmentsInheritFromAbstractDev()
+        {
+            // arrange
+            await using var db = InMemoryDbContextFactory.Create($"DevelopmentDepartments_{Guid.NewGuid()}");
+            await KleeneStarDbSeeder.SeedAsync(db);
+
+            // act
+            await DemoSeeder.SeedAsync(db);
+
+            // validation
+            var development = db.Workspaces.Single(workspace => workspace.Key == "DEV");
+            var departments = db.Workspaces.Where(workspace => workspace.InheritedId == development.Id).ToList();
+            var baseClassIds = db.Classes.Where(cls => cls.WorkspaceId == development.Id && cls.IsAbstract)
+                .Select(cls => cls.Id).ToHashSet();
+
+            Assert.True(development.Abstract);
+            Assert.False(development.Sealed);
+            Assert.Equal(new[] { "DEVPLAT", "DEVQA", "DEVSW" }, departments.Select(workspace => workspace.Key).Order());
+            Assert.Equal(development.HomeId, Assert.Single(db.Objects.Where(record => record.WorkspaceId == development.Id)).Id);
+            Assert.All(departments, department =>
+            {
+                Assert.False(department.Abstract);
+                var classes = db.Classes.Where(cls => cls.WorkspaceId == department.Id).ToList();
+                var inheritedIds = classes.Where(cls => !cls.IsAbstract && cls.InheritedId.HasValue)
+                    .Select(cls => cls.InheritedId.Value).ToList();
+
+                Assert.NotEmpty(inheritedIds);
+                Assert.All(inheritedIds, id => Assert.Contains(id, baseClassIds));
+                Assert.Contains(db.Objects, record => record.WorkspaceId == department.Id && record.Kind == ObjectKind.Issue);
+                Assert.All(db.Objects.Where(record => record.WorkspaceId == department.Id), record =>
+                {
+                    Assert.StartsWith(department.Key + "-", record.Key);
+                    Assert.Contains(classes, cls => cls.Id == record.ClassId);
+                });
+            });
+        }
+
+        /// <summary>
         /// Verifies that the demo seed leaves a store alone whose workspaces are all its own: no
         /// demo account, tenant, workspace or object is added.
         /// </summary>
@@ -304,9 +345,20 @@ namespace KleeneStar.Seeder.Test
                 Assert.Contains("KleeneStar.Seeder.Assets.img/" + name, resources);
             }
 
-            var classIcons = (await db.Classes.ToListAsync(cancellationToken)).Select(cls => cls.Icon?.Uri?.ToString());
+            var classIcons = (await db.Classes.ToListAsync(cancellationToken)).GroupBy(cls => cls.Icon?.Uri?.ToString());
+            Assert.All(classIcons, icon =>
+            {
+                if (icon.Key?.EndsWith("/page-dev.svg", StringComparison.Ordinal) == true)
+                {
+                    Assert.All(icon, cls => Assert.Equal("Page", cls.Name));
+                    return;
+                }
+
+                Assert.Single(icon.Select(cls => cls.InheritedId ?? cls.Id).Distinct());
+            });
+
             var insightIcons = (await db.Insights.ToListAsync(cancellationToken)).Select(insight => insight.Icon?.Uri?.ToString());
-            var catalogIcons = classIcons.Concat(insightIcons).ToArray();
+            var catalogIcons = classIcons.Select(icon => icon.Key).Concat(insightIcons).ToArray();
             Assert.Equal(catalogIcons.Length, catalogIcons.Distinct().Count());
             Assert.All(catalogIcons, icon =>
             {

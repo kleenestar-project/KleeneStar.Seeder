@@ -36,6 +36,7 @@ namespace KleeneStar.Seeder
             var classes = db.Classes
                 .AsNoTracking()
                 .Include(c => c.Workspace)
+                .Where(c => !c.IsAbstract && !c.Workspace.Abstract)
                 .ToList();
 
             var directory = ObjectContributorDirectory(db);
@@ -56,16 +57,17 @@ namespace KleeneStar.Seeder
                     cls.Name is "Hiring" or "SalaryReview" or "SickLeave" or "LeaveRequest" or "Improvement";
                 var count = curated && Scenarios.TryGetValue(cls.Name, out var scenes) ? scenes.Length : 20;
                 var contributors = WorkspaceContributors(directory, cls);
+                var contentWorkspaceKey = SeedContentWorkspaceKey(cls.Workspace);
                 var rotation = c / 1000;
                 for (var i = 0; i < count; i++)
                 {
-                    var scenario = FindScenario(cls.Name, cls.Workspace.Key, i);
+                    var scenario = FindScenario(cls.Name, contentWorkspaceKey, i);
                     var (summary, lead) = scenario is null
-                        ? GetCatalogueContent(cls.Name, cls.Workspace.Key, i)
+                        ? GetCatalogueContent(cls.Name, contentWorkspaceKey, i)
                         : (scenario.Title, scenario.Lead);
                     var description = cls.Renderer == ObjectRenderer.Spreadsheet
                         ? SeedWorkbook(summary, i)
-                        : SeedProse(lead, scenario?.Detail ?? CatalogueNextStep(cls.Workspace.Key, i), scenario,
+                        : SeedProse(lead, scenario?.Detail ?? CatalogueNextStep(contentWorkspaceKey, i), scenario,
                             scenario is not null && cls.Kind == ObjectKind.Document,
                             scenario is null ? CatalogueBackground(cls, i) : null);
 
@@ -160,8 +162,9 @@ namespace KleeneStar.Seeder
             var teams = cls.Workspace.Key switch
             {
                 "ACME" => new[] { ExecutiveTeamId, ProductTeamId, DemoGroupIds[1] },
-                "DEV" when cls.Kind is ObjectKind.Document or ObjectKind.Blog => [PlatformTeamId, ProductTeamId, DemoGroupIds[1]],
-                "DEV" => [PlatformTeamId],
+                "DEV" or "DEVSW" when cls.Kind is ObjectKind.Document or ObjectKind.Blog => [PlatformTeamId, ProductTeamId, DemoGroupIds[1]],
+                "DEV" or "DEVSW" or "DEVPLAT" => [PlatformTeamId],
+                "DEVQA" => [QualityTeamId],
                 "CMDB" => [FieldTeamId, QualityTeamId],
                 "FIN" or "PROC" => [FinanceTeamId],
                 "HR" => [PeopleTeamId],
