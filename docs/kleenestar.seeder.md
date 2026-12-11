@@ -45,6 +45,10 @@ The prose guides and workspace home pages each carry five to eight topic section
 section headings in the editor's table of contents. On an existing demo, the seed expands original
 descriptions that still match the earlier fixture and leaves drafts and edited descriptions in place.
 
+Each demo home page begins with a wide SVG banner. The colour and pictogram identify the workspace,
+and the picture uses an embedded asset served by the seeder plugin. On startup, an existing home
+page receives its banner when the published description matches the seed and there is no draft.
+
 ## Execution
 
 1. The constructor of `KleeneStarApplication` calls `DatabaseStartup.Run`: migration, then the
@@ -71,7 +75,7 @@ to `DemoSeeder.SeedAsync`.
 - **Guards.** Fresh demo stores receive the scenario content, workflows, forms and initial grants.
   Existing demo stores receive missing ACME teams and profiles by stable identifier. Their existing
   profiles, records, form layouts and workspace grants are preserved. The retirement of the former
-  help pages, the pinned labels and the workspace home pages run on every start and skip what exists.
+  help pages, the pinned labels and the workspace home pages run on every start.
 - **Help.** The help pages of KleeneStar are product content and belong to the plugin
   `KleeneStar.Help` (workspace `HELP`, seed order 200, after this one). `RetireLandingPages`
   archives the copies an earlier version of this seed wrote into the service desk (`SD-9000` to

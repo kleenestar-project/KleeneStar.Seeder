@@ -168,11 +168,11 @@ namespace KleeneStar.Seeder
             await Step(db, "showroom sample pilot", !fresh, UpgradeSamplePilot);
             await Step(db, "ACME desk workflow collection", true, SeedDeskWorkflowCollection);
 
-            // every start and last, so no comment, label or share of the steps above lands on a
-            // home page
-            await Step(db, "workspace home pages", true, SeedWorkspaceHomes);
             await Step(db, "expanded demo guides", !fresh, UpgradeSeedGuides);
             await Step(db, "ACME product pages", !fresh, RefreshAcmeProductPages);
+
+            // after the content upgrades so the banner is added to the current home text
+            await Step(db, "workspace home pages", true, SeedWorkspaceHomes);
 
             if (fresh)
             {

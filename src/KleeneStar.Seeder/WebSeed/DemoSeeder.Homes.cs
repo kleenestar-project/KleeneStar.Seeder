@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Text.RegularExpressions;
+using SeedObject = KleeneStar.Model.Entities.Object;
 
 namespace KleeneStar.Seeder
 {
@@ -47,19 +49,20 @@ namespace KleeneStar.Seeder
 
         /// <summary>
         /// The home pages of the seeded workspaces: the workspace, the id of the <c>Page</c> class
-        /// written for a workspace that has no prose document class, its icon and the body.
+        /// written for a workspace that has no prose document class, its icon, banner key and body.
         /// </summary>
         /// <remarks>
         /// The home page is the dedicated document of a workspace (<see cref="Workspace.HomeId"/>).
         /// It is not part of the page tree, takes no comments and is read and edited on the
         /// document overview. Each home page describes the team's operating procedures.
         /// </remarks>
-        private static readonly (string WorkspaceId, string PageClassId, string PageIcon, string Body)[] WorkspaceHomes =
+        private static readonly (string WorkspaceId, string PageClassId, string PageIcon, string BannerKey, string Body)[] WorkspaceHomes =
         [
             (
                 AcmeWorkspaceKeyId,
                 "94169432-A62B-4A43-AA13-3D0C9A33833F",
                 "page-acme",
+                "acme",
                 AcmeWelcome
                 + "<h2>Find your department</h2>"
                 + "<p>The ACME organisation chart names the leads for HR, SD, DEV, FIN, PROD and PROC. Department work stays in the corresponding workspace so company news and company decisions are easy to find here.</p>"
@@ -70,6 +73,7 @@ namespace KleeneStar.Seeder
                 "F027A791-4219-4B1D-BA7C-2E7757091AAA",
                 "734D29A7-5E80-5117-A335-190EE28EA84D",
                 "page-sd",
+                "sd",
                 "<p>The ACME service desk coordinates ParadeDesk incidents and visitor access for the Hamburg showroom and Rotterdam sample studio. Owen leads the triage rota and Leo coordinates accompanied visits.</p>"
                 + "<h2>Start of shift</h2>"
                 + "<ul><li>Read the handover checklist before taking ownership of pending sample resets.</li><li>Use an incident for a missing rehearsal entry and a service request for access or replacement samples.</li><li>Record the display table, sample serial and original finish time.</li></ul>"
@@ -80,18 +84,21 @@ namespace KleeneStar.Seeder
                 DevelopmentWorkspaceId,
                 "F260FCCD-31FB-5A13-AD61-E4441F9B4636",
                 "page-dev",
+                "dev",
                 SoftwareDevelopmentHome
             ),
             (
                 SoftwareWorkspaceId,
                 "E190A301-FE66-4157-85EA-F30E52663131",
                 "page-dev",
+                "devsw",
                 SoftwareDevelopmentHome
             ),
             (
                 PlatformWorkspaceId,
                 "E190A302-FE66-4157-85EA-F30E52663131",
                 "page-dev",
+                "devplat",
                 "<p>Platform Engineering maintains the source and build infrastructure for ParadeDesk.</p>"
                 + "<h2>Repositories</h2><p>Use a Repository record to identify the source location, maintainers and release branch.</p>"
                 + "<h2>Build pipelines</h2><p>Track build configuration, produced artifacts and verification in a BuildPipeline record.</p>"
@@ -100,6 +107,7 @@ namespace KleeneStar.Seeder
                 QualityWorkspaceId,
                 "E190A303-FE66-4157-85EA-F30E52663131",
                 "page-dev",
+                "devqa",
                 "<p>Software Quality verifies changes against ACME's rehearsal fixtures.</p>"
                 + "<h2>Defect reports</h2><p>Capture reproduction steps, the fixture and the affected build in a Bug record.</p>"
                 + "<h2>Verification criteria</h2><p>Record the acceptance checks for a change in a Specification.</p>"
@@ -108,6 +116,7 @@ namespace KleeneStar.Seeder
                 "D651799A-690E-4CFF-AE0C-D3341CA3BBB4",
                 "442EC8C3-8A7D-5284-B9E6-FCEAF25E9479",
                 "page-cmdb",
+                "cmdb",
                 "<p>Field Operations and Quality maintain the ACME equipment register. The registry tracks samples, their display locations and the inspection evidence for spare parts.</p>"
                 + "<h2>Before touching equipment</h2>"
                 + "<ul><li>Match the printed table label and sample serial to the asset record.</li><li>Tell the assigned host before removing a display used in a booked session.</li><li>Keep returned equipment separate from verified spares.</li></ul>"
@@ -118,6 +127,7 @@ namespace KleeneStar.Seeder
                 "9994445E-FDBE-42E2-A3A0-65DF13CB453B",
                 "8F308051-5DAB-5835-B772-58FCB908C59F",
                 "page-fin",
+                "fin",
                 "<p>ACME Finance tracks sample spending by studio and cost centre. Henk owns the felt drop order budget and Klara coordinates the invoice match.</p>"
                 + "<h2>Payment review</h2>"
                 + "<ul><li>Match quantities and amounts across the order, delivery receipt and invoice.</li><li>Keep the freight charge separate during reconciliation.</li><li>Hold a partial delivery invoice until the receipt is cleared.</li></ul>"
@@ -128,6 +138,7 @@ namespace KleeneStar.Seeder
                 "8C8F10A2-4A98-4A8C-B0C4-12359CAC3C5F",
                 "9A5744BA-CEC7-5795-9182-951843AD2E37",
                 "page-hr",
+                "hr",
                 "<p>ACME People Operations handles hiring, onboarding, compensation, sick leave and vacation. Ingrid coordinates hiring and pay reviews, Nadine records staffing and coverage, and Imani runs the employee improvement programme.</p>"
                 + "<h2>Choose the right record</h2>"
                 + "<ul><li>Use Hiring for headcount and offer decisions, then link the onboarding checklist after acceptance.</li><li>Use Salary Review for a proposed increase and record the effective date before payroll confirmation.</li><li>Use Sick Leave for dates and cover only. Keep medical details out of work records.</li><li>Use Leave Request when the person asks for vacation and a deputy must be confirmed.</li></ul>"
@@ -138,6 +149,7 @@ namespace KleeneStar.Seeder
                 "D35FDCD6-5B11-4043-98D6-215DF414D99C",
                 "278E96EA-AF9C-5BE9-BE45-90C1BE014686",
                 "page-proc",
+                "proc",
                 "<p>ACME Procurement coordinates sample sourcing and keeps the purchase order, receipt and shade cards aligned across both locations.</p>"
                 + "<h2>Pocket Weather felt drop order</h2>"
                 + "<ul><li>Record the quote and expected quantity for each consignment.</li><li>Ask for one shade card per sleeve before dispatch.</li><li>Ask Quality to clear each receipt before Finance releases payment.</li></ul>"
@@ -148,6 +160,7 @@ namespace KleeneStar.Seeder
                 "25F04599-C02A-4BEF-80B1-5957FBBB1FED",
                 "AA416411-C143-5301-BE96-EED68010F2F5",
                 "page-pm",
+                "pm",
                 "<p>ACME Product Delivery reviews Window Parade in Hamburg and Pocket Weather in Rotterdam. Mara leads the review and Anika observes how guests use the displays.</p>"
                 + "<h2>Pilot decisions</h2>"
                 + "<ul><li>Capture the observation from a named rehearsal.</li><li>Agree what the host or guest should be able to do after the change.</li><li>Review evidence from both sites before changing the rollout plan.</li></ul>"
@@ -192,7 +205,7 @@ namespace KleeneStar.Seeder
         });
 
         /// <summary>
-        /// Gives every seeded workspace its home page, unless it already has one.
+        /// Creates missing demo home pages and adds the banner to untouched seed content.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -203,7 +216,8 @@ namespace KleeneStar.Seeder
         /// A <see cref="Workspace.HomeId"/> that references a document of the workspace without a
         /// parent, children or comments is kept. A referenced document with a parent, children or
         /// comments stays a page, and a new home page is created. The rule matches
-        /// <c>IWorkspaceManager.EnsureHome</c>.
+        /// <c>IWorkspaceManager.EnsureHome</c>. A dedicated home only receives a banner when its
+        /// published body matches the seed and there is no draft.
         /// </para>
         /// <para>
         /// The page is written into the first document class of the workspace rendered as prose;
@@ -224,13 +238,29 @@ namespace KleeneStar.Seeder
                 .Where(x => workspaceIds.Contains(x.Id))
                 .ToDictionary(x => x.Id);
             var kept = DedicatedHomes(db, workspaces.Values);
+            var updates = new Dictionary<SeedObject, (string Summary, string Description)>();
 
-            foreach (var (workspaceText, pageClassText, pageIcon, body) in WorkspaceHomes)
+            foreach (var (workspaceText, pageClassText, pageIcon, bannerKey, body) in WorkspaceHomes)
             {
                 var workspaceId = Guid.Parse(workspaceText);
 
-                if (!workspaces.TryGetValue(workspaceId, out var workspace) || kept.Contains(workspaceId))
+                if (!workspaces.TryGetValue(workspaceId, out var workspace))
                 {
+                    continue;
+                }
+
+                var content = workspaceId == Guid.Parse(DevelopmentWorkspaceId) && workspace.Abstract
+                    ? DevelopmentBaseHome
+                    : ExpandedWorkspaceHome(body, pageIcon);
+                var description = WorkspaceHomeBanner(workspace, bannerKey) + content;
+
+                if (kept.TryGetValue(workspaceId, out var existing))
+                {
+                    if (existing.State == WorkspaceState.Active && existing.Description == content)
+                    {
+                        updates.Add(existing, (existing.Summary, description));
+                    }
+
                     continue;
                 }
 
@@ -271,14 +301,12 @@ namespace KleeneStar.Seeder
                     }
                 }
 
-                var home = new Model.Entities.Object
+                var home = new SeedObject
                 {
                     Id = Guid.NewGuid(),
                     Key = NextSeedKey(db, workspace),
                     Summary = "Welcome to " + workspace.Name,
-                    Description = workspaceId == Guid.Parse(DevelopmentWorkspaceId) && workspace.Abstract
-                        ? DevelopmentBaseHome
-                        : ExpandedWorkspaceHome(body, pageIcon),
+                    Description = description,
                     Icon = host.Icon,
                     Kind = ObjectKind.Document,
                     State = WorkspaceState.Active,
@@ -295,6 +323,23 @@ namespace KleeneStar.Seeder
                 workspace.HomeId = home.Id;
                 workspace.Updated = DateTime.UtcNow;
             }
+
+            if (updates.Count > 0)
+            {
+                ApplySeedContentUpdates(db, updates);
+            }
+        }
+
+        /// <summary>
+        /// Builds the image paragraph at the beginning of a seeded home page.
+        /// </summary>
+        /// <param name="workspace">The workspace whose home page is being written.</param>
+        /// <param name="bannerKey">The stable key of the bundled banner.</param>
+        /// <returns>The image paragraph linking to the embedded SVG asset.</returns>
+        private static string WorkspaceHomeBanner(Workspace workspace, string bannerKey)
+        {
+            var label = WebUtility.HtmlEncode($"{workspace.Name} ({workspace.Key})");
+            return $"<p><img src=\"{KleeneStarPlugin.ImageRoot}home-{bannerKey}.svg\" alt=\"{label}\"></p>";
         }
 
         /// <summary>
@@ -304,8 +349,8 @@ namespace KleeneStar.Seeder
         /// </summary>
         /// <param name="db">The database context.</param>
         /// <param name="workspaces">The workspaces.</param>
-        /// <returns>The ids of the workspaces that keep their home page.</returns>
-        private static HashSet<Guid> DedicatedHomes(KleeneStarDbContext db, IEnumerable<Workspace> workspaces)
+        /// <returns>The tracked home pages indexed by their workspace ids.</returns>
+        private static Dictionary<Guid, SeedObject> DedicatedHomes(KleeneStarDbContext db, IEnumerable<Workspace> workspaces)
         {
             var homes = workspaces
                 .Where(x => x.HomeId is { } id && id != Guid.Empty)
@@ -319,9 +364,7 @@ namespace KleeneStar.Seeder
             var homeIds = homes.Keys.ToList();
 
             var candidates = db.Objects
-                .AsNoTracking()
                 .Where(x => homeIds.Contains(x.Id) && x.Kind == ObjectKind.Document && x.ParentId == null)
-                .Select(x => new { x.Id, x.WorkspaceId })
                 .ToList();
 
             var withChildren = db.Objects
@@ -338,13 +381,10 @@ namespace KleeneStar.Seeder
                 .Distinct()
                 .ToHashSet();
 
-            return
-            [
-                .. candidates
-                    .Where(x => homes[x.Id] == x.WorkspaceId)
-                    .Where(x => !withChildren.Contains(x.Id) && !withComments.Contains(x.Id))
-                    .Select(x => x.WorkspaceId)
-            ];
+            return candidates
+                .Where(x => homes[x.Id] == x.WorkspaceId)
+                .Where(x => !withChildren.Contains(x.Id) && !withComments.Contains(x.Id))
+                .ToDictionary(x => x.WorkspaceId);
         }
 
         /// <summary>

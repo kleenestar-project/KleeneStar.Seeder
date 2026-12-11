@@ -1,6 +1,7 @@
 using KleeneStar.Model;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using System.Xml.Linq;
 
 namespace KleeneStar.Seeder.Test
 {
@@ -1180,7 +1181,8 @@ namespace KleeneStar.Seeder.Test
         /// <summary>
         /// Verifies that every seeded workspace gets its home page: a document of its own, named
         /// by the workspace, outside the page tree, without comments, in a class rendered as
-        /// prose, and that seeding again creates no second one.
+        /// prose. Each page begins with its own banner, and another seed run backfills only the
+        /// banner of an untouched page without a draft.
         /// </summary>
         [Fact]
         public async Task SeedWorkspaceHomes()
@@ -1198,6 +1200,7 @@ namespace KleeneStar.Seeder.Test
 
             Assert.NotEmpty(workspaces);
 
+            var banners = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var workspace in workspaces)
             {
                 Assert.True(workspace.HomeId.HasValue, $"expected a home page for workspace {workspace.Key}");
@@ -1214,6 +1217,16 @@ namespace KleeneStar.Seeder.Test
                 Assert.Contains("<h2>", home.Description);
                 Assert.Equal(Model.Entities.ObjectKind.Document, host.Kind);
                 Assert.True(host.Renderer is null || host.Renderer == Model.Entities.ObjectRenderer.Prose);
+
+                var name = $"home-{workspace.Key.ToLowerInvariant()}.svg";
+                Assert.StartsWith($"<p><img src=\"/kleenestar/kleenestar.seeder/assets/img/{name}\" alt=\"", home.Description);
+                using var asset = typeof(DemoSeeder).Assembly.GetManifestResourceStream($"KleeneStar.Seeder.Assets.img/{name}");
+                Assert.NotNull(asset);
+                var svg = XDocument.Load(asset).Root;
+                var ns = svg.Name.Namespace;
+                Assert.Equal("0 0 1200 300", (string)svg.Attribute("viewBox"));
+                Assert.Contains(svg.Descendants(ns + "text"), text => text.Value == workspace.Key);
+                banners.Add(workspace.Key, home.Description);
             }
 
             // the service desk home page is in the Knowledge class; the finance workspace has
@@ -1232,10 +1245,33 @@ namespace KleeneStar.Seeder.Test
             var objects = db.Objects.Count();
             var classes = db.Classes.Count();
 
+            // arrange a legacy page, an edited page and a page with a draft
+            var financeHome = workspaces.Single(w => w.Key == "FIN").HomeId.Value;
+            var hrHome = workspaces.Single(w => w.Key == "HR").HomeId.Value;
+            var productHome = workspaces.Single(w => w.Key == "PM").HomeId.Value;
+            var financeBody = banners["FIN"][(banners["FIN"].IndexOf("</p>", StringComparison.Ordinal) + "</p>".Length)..];
+            var productBody = banners["PM"][(banners["PM"].IndexOf("</p>", StringComparison.Ordinal) + "</p>".Length)..];
+            const string authoredBody = "<p>Welcome from People Operations.</p>";
+            const string draftBody = "<p>Product planning draft.</p>";
+
+            db.Objects.Single(o => o.Id == financeHome).Description = financeBody;
+            db.Objects.Single(o => o.Id == hrHome).Description = authoredBody;
+            db.Objects.Single(o => o.Id == productHome).Description = productBody;
+            db.ObjectDrafts.Add(new Model.Entities.ObjectDraft { ObjectId = productHome, Description = draftBody });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            // act
             await SeedAsync(db);
 
+            // validation
             Assert.Equal(objects, db.Objects.Count());
             Assert.Equal(classes, db.Classes.Count());
+            Assert.Equal(banners["FIN"], db.Objects.Single(o => o.Id == financeHome).Description);
+            Assert.Equal(authoredBody, db.Objects.Single(o => o.Id == hrHome).Description);
+            Assert.Equal(productBody, db.Objects.Single(o => o.Id == productHome).Description);
+            Assert.Equal(draftBody, db.ObjectDrafts.Single(draft => draft.ObjectId == productHome).Description);
+            var companyHome = workspaces.Single(w => w.Key == "ACME").HomeId.Value;
+            Assert.Equal(banners["ACME"], db.Objects.Single(o => o.Id == companyHome).Description);
         }
 
         /// <summary>
