@@ -16,6 +16,7 @@ namespace KleeneStar.Seeder
     /// </remarks>
     [Name("kleenestar.seeder:plugin.name")]
     [Description("kleenestar.seeder:plugin.description")]
+    [Icon("/assets/img/kleenestar.seeder.svg")]
     [Application<KleeneStarApplication>()]
     [Dependency("webexpress.webapp")]
     [Dependency("kleenestar.core")]
