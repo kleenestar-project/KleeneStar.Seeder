@@ -56,6 +56,10 @@ namespace KleeneStar.Seeder
         /// </param>
         private static void SeedWorkspaces(KleeneStarDbContext db)
         {
+            // the demo workspaces are the administrator's: they own them, as the creator of a
+            // workspace does (Workspace.CreatorId)
+            var creatorId = db.Identities.Where(x => x.UserName == "admin").Select(x => (Guid?)x.Id).FirstOrDefault();
+
             /// <summary>
             /// Adds a workspace with its configuration and inheritance settings.
             /// </summary>
@@ -88,6 +92,7 @@ namespace KleeneStar.Seeder
                     Sealed = isSealed,
                     Abstract = isAbstract,
                     InheritedId = inheritedId != null ? Guid.Parse(inheritedId) : null,
+                    CreatorId = creatorId,
                     Categories = [.. db.Categories.Where(x => categories.Contains(x.Name))],
                     Tenants = tenantNames != null
                         ? [.. db.Tenants.Where(x => tenantNames.Contains(x.Name))]

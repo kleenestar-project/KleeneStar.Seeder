@@ -20,6 +20,9 @@ namespace KleeneStar.Seeder
         /// </param>
         private static void SeedInsights(KleeneStarDbContext db)
         {
+            // the demo insights are the administrator's own, so they show in the sidebar's group
+            var creatorId = db.Identities.Where(x => x.UserName == "admin").Select(x => (Guid?)x.Id).FirstOrDefault();
+
             void add(string id, string name, string description, string iconName, string query, string[] views,
              IEnumerable<DashboardColumn> columns, params string[] categories)
             {
@@ -36,6 +39,7 @@ namespace KleeneStar.Seeder
                     Description = description,
                     Icon = SeedCatalogIcon(iconName),
                     State = InsightState.Active,
+                    CreatorId = creatorId,
                     Categories = [.. db.Categories.Where(x => categories.Contains(x.Name))],
                     Columns = [.. columns],
                     Created = DateTime.UtcNow,
