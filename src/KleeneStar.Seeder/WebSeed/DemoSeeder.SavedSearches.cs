@@ -23,7 +23,7 @@ namespace KleeneStar.Seeder
         /// <param name="db">The database context to seed. Cannot be null.</param>
         private static void SeedSavedSearches(KleeneStarDbContext db)
         {
-            void add(string id, string name, string description, string query, bool starred, int recencyHours)
+            void add(string id, string name, string description, string query, bool favorite, int recencyHours)
             {
                 db.SavedSearches.Add(new SavedSearch
                 {
@@ -32,7 +32,7 @@ namespace KleeneStar.Seeder
                     Description = description,
                     Query = query,
                     OwnerId = SavedSearchOwnerId,
-                    Starred = starred,
+                    Favorite = favorite,
                     State = SavedSearchState.Active,
                     LastUsed = DateTime.UtcNow.AddHours(-recencyHours),
                     Created = DateTime.UtcNow,
@@ -46,7 +46,7 @@ namespace KleeneStar.Seeder
                 "My open incidents",
                 "All open incidents I am working on across every workspace.",
                 "Summary ~ \"incident\"",
-                starred: true,
+                favorite: true,
                 recencyHours: 1
             );
 
@@ -56,7 +56,7 @@ namespace KleeneStar.Seeder
                 "High priority this week",
                 "Recently updated high-priority items across all workspaces.",
                 "Key ~ \"INC\"",
-                starred: true,
+                favorite: true,
                 recencyHours: 5
             );
 
@@ -66,7 +66,7 @@ namespace KleeneStar.Seeder
                 "Login flow tickets",
                 "Anything mentioning the login flow.",
                 "Summary ~ \"Login Flow\"",
-                starred: false,
+                favorite: false,
                 recencyHours: 26
             );
 
@@ -76,7 +76,7 @@ namespace KleeneStar.Seeder
                 "Service desk backlog",
                 "Service desk items awaiting triage.",
                 "Key ~ \"SD\"",
-                starred: false,
+                favorite: false,
                 recencyHours: 72
             );
         }
