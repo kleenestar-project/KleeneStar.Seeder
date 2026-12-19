@@ -1,4 +1,4 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using System;
 using System.Linq;
@@ -11,13 +11,11 @@ namespace KleeneStar.Seeder
     public static partial class DemoSeeder
     {
         /// <summary>
-        /// Grants every seeded workspace the defaults a workspace created from a template gets
-        /// (<see cref="WorkspacePermissionDefaults"/>).
+        /// Grants workspace access and restricts staffing and commercial records to their teams.
         /// </summary>
         /// <remarks>
-        /// Must run after the groups - built-in ones included - and the workspaces. A default
-        /// naming a group the store does not carry is skipped rather than written as a grant
-        /// nobody could read back.
+        /// The referencing groups and workspaces must already exist. The service desk retains
+        /// the normal workspace profiles so the portal can validate external requests.
         /// </remarks>
         /// <param name="db">The database context. Cannot be null.</param>
         private static void SeedWorkspacePermissions(KleeneStarDbContext db)
@@ -27,18 +25,37 @@ namespace KleeneStar.Seeder
 
             foreach (var workspace in db.Workspaces.ToList())
             {
-                foreach (var (groupId, policy) in WorkspacePermissionDefaults.Grants.Where(x => groups.Contains(x.GroupId)))
+                var editor = RestrictedWorkspaceTeam(workspace.Key) ?? Group.AuthenticatedId;
+                foreach (var (groupId, policy) in WorkspacePermissionDefaults.Grants)
                 {
+                    var assignee = groupId == Group.AuthenticatedId ? editor : groupId;
+                    if (!groups.Contains(assignee))
+                    {
+                        continue;
+                    }
+
                     db.PermissionAssignments.Add(new PermissionAssignment(Guid.NewGuid())
                     {
                         Scope = WorkspacePermissionDefaults.Scope,
                         ScopeId = workspace.Id.ToString(),
-                        GroupId = groupId,
+                        GroupId = assignee,
                         Policy = policy,
                         Created = created
                     });
                 }
             }
         }
+
+        /// <summary>
+        /// Returns the responsible team for workspaces restricted to a department.
+        /// </summary>
+        /// <param name="key">The workspace key.</param>
+        /// <returns>The team identifier, or <see langword="null"/> for shared workspaces.</returns>
+        private static Guid? RestrictedWorkspaceTeam(string key) => key switch
+        {
+            "FIN" or "PROC" => FinanceTeamId,
+            "HR" => PeopleTeamId,
+            _ => null
+        };
     }
 }

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-labelledby="title description">
+  <title id="title">KleeneStar by ACME</title>
+  <desc id="description">Three KleeneStar products represented by a workspace grid, a service headset and an insights chart.</desc>
+  <rect width="960" height="600" fill="#19243d"/>
+  <circle cx="923" cy="27" r="151" fill="#263551"/>
+  <circle cx="14" cy="570" r="113" fill="#23324d"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="72" y="106" fill="#b9c9e5" font-size="26" font-weight="600" letter-spacing="3">ACME SOFTWARE</text>
+    <text x="70" y="210" fill="#fff" font-size="91" font-weight="700" letter-spacing="-4">KleeneStar</text>
+    <path d="M624 130l10 24 26 2-20 17 6 25-22-14-23 14 6-25-20-17 26-2z" fill="#ffd89a"/>
+    <g transform="translate(72 278)">
+      <rect width="248" height="232" rx="22" fill="#4355a1"/>
+      <g transform="translate(25 37)" stroke="#fff" stroke-width="6" fill="none" stroke-linejoin="round">
+        <rect width="58" height="48" rx="6"/>
+        <path d="M0 16h58M21 16v32"/>
+      </g>
+      <text x="25" y="153" fill="#fff" font-size="27" font-weight="650">Workspaces</text>
+      <text x="25" y="186" fill="#f3f4ff" font-size="16">Work, in context</text>
+    </g>
+    <g transform="translate(356 278)">
+      <rect width="248" height="232" rx="22" fill="#236862"/>
+      <g transform="translate(26 35)" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 30v-6a24 24 0 0 1 48 0v11a14 14 0 0 1-14 14H29"/>
+        <rect x="2" y="23" width="12" height="17" rx="4"/>
+        <rect x="45" y="23" width="12" height="17" rx="4"/>
+      </g>
+      <text x="25" y="153" fill="#fff" font-size="27" font-weight="650">Service Desk</text>
+      <text x="25" y="186" fill="#eafffb" font-size="16">Requests and follow-up</text>
+    </g>
+    <g transform="translate(640 278)">
+      <rect width="248" height="232" rx="22" fill="#784c7d"/>
+      <g transform="translate(26 34)" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 3v49h59M15 27l11-12 12 9 18-21M18 45v-8M35 45V33M52 45V20"/>
+      </g>
+      <text x="25" y="153" fill="#fff" font-size="27" font-weight="650">Insights</text>
+      <text x="25" y="186" fill="#fcf1ff" font-size="16">Reports and dashboards</text>
+    </g>
+  </g>
+</svg>

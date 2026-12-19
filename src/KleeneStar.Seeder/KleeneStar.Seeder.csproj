@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<TargetFramework>net11.0</TargetFramework>
-		<Version>0.0.4-alpha</Version>
+		<Version>0.0.5-alpha</Version>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<RepositoryUrl>https://github.com/kleenestar-project/KleeneStar.Seeder</RepositoryUrl>
 		<EnableDynamicLoading>true</EnableDynamicLoading>
@@ -13,6 +13,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="Assets/img/*.*">
+			<LogicalName>$(MSBuildProjectName).Assets.img/%(Filename)%(Extension)</LogicalName>
+		</EmbeddedResource>
+		<EmbeddedResource Include="Assets/icons/*.svg">
+			<LogicalName>$(MSBuildProjectName).Assets.icons/%(Filename)%(Extension)</LogicalName>
+		</EmbeddedResource>
+		<EmbeddedResource Include="Assets/docs/*.txt">
+			<LogicalName>$(MSBuildProjectName).Assets.docs/%(Filename)%(Extension)</LogicalName>
+		</EmbeddedResource>
 		<EmbeddedResource Include="Internationalization\de" />
 		<EmbeddedResource Include="Internationalization\en" />
 	</ItemGroup>

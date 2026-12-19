@@ -16,6 +16,7 @@ namespace KleeneStar.Seeder
     /// </remarks>
     [Name("kleenestar.seeder:plugin.name")]
     [Description("kleenestar.seeder:plugin.description")]
+    [Icon("/assets/img/kleenestar.seeder.svg")]
     [Application<KleeneStarApplication>()]
     [Dependency("webexpress.webapp")]
     [Dependency("kleenestar.core")]
@@ -25,6 +26,21 @@ namespace KleeneStar.Seeder
         /// The plugin id (the namespace of this class, lower-cased).
         /// </summary>
         public const string Id = "kleenestar.seeder";
+
+        /// <summary>
+        /// The application-relative directory of the fictional profile and editorial photographs.
+        /// </summary>
+        internal const string ImageRoot = "/kleenestar/" + Id + "/assets/img/";
+
+        /// <summary>
+        /// The application-relative directory of bundled public press documents.
+        /// </summary>
+        internal const string DocumentRoot = "/kleenestar/" + Id + "/assets/docs/";
+
+        /// <summary>
+        /// The application-relative directory of bundled class and insight icons.
+        /// </summary>
+        internal const string IconRoot = "/kleenestar/" + Id + "/assets/icons/";
 
         /// <summary>
         /// Initializes a new instance of the class.

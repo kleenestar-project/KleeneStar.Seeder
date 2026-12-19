@@ -1,195 +1,74 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
-using Microsoft.EntityFrameworkCore;
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 namespace KleeneStar.Seeder
 {
     /// <summary>
-    /// Seeds the demonstration and test data of KleeneStar.
+    /// Seeds downloadable evidence for pilot, company and personnel records.
     /// </summary>
     public static partial class DemoSeeder
     {
         /// <summary>
-        /// Attaches a small, class-flavoured set of files to every seeded <see cref="Object"/>
-        /// so the object attachment card is populated out of the box. The seed only writes
-        /// attachment metadata — no binary payload is materialized on disk — which is enough
-        /// for the file list to render names, sizes, dates and uploaders. Uploaders are
-        /// resolved by e-mail and reuse the same <see cref="SeedAuthor"/> pool as the comment
-        /// seeder.
+        /// Lists the downloadable evidence used by the Hamburg and Rotterdam sample trials.
         /// </summary>
-        /// <param name="db">The database context.</param>
+        private static (string Title, Guid Author, string Name, string Type, string Description, string Body)[] SamplePilotAttachments =>
+        [
+            (Title: Scenarios["Incident"][0].Title, Author: SupportId, Name: "hamburg-a03-timeline.txt",
+                Type: "text/plain", Description: "Service desk timeline transcribed from the reception rehearsal sheet.",
+                Body: "14:02 Flag returned to the A03 station post.\r\n14:03 Tablet reconnected.\r\n14:05 Host confirmed one lap on paper.\r\n14:10 Waiting for ParadeDesk reconciliation.\r\n"),
+            (Title: Scenarios["Documentation"][1].Title, Author: LinaId, Name: "felt-drop-inspection.csv",
+                Type: "text/csv", Description: "Shade and seam checks for three felt drop sleeves.",
+                Body: "sleeve,shade_card,seam,result\r\nBW-4024,pale-blue,intact,released\r\nBW-4025,pale-blue,intact,released\r\nBW-4026,missing,intact,held\r\n"),
+            (Title: Scenarios["PurchaseOrder"][0].Title, Author: HenkId, Name: "bracken-first-consignment.csv",
+                Type: "text/csv", Description: "Received quantities and evidence status for the first Rotterdam delivery.",
+                Body: "consignment,received,shade_cards_received,held_sleeve\r\n1,12,11,BW-4026\r\n")
+        ];
+
+        /// <summary>
+        /// Writes source documents and measurements referenced by the sample conversations.
+        /// </summary>
+        /// <param name="db">The database context with the pilot records and their authors.</param>
         private static void SeedAttachments(KleeneStarDbContext db)
         {
-            var identities = db.Identities.AsNoTracking().ToList();
-            if (identities.Count == 0)
+            var files = SamplePilotAttachments.Concat(new[]
             {
-                return;
-            }
+                (Title: Scenarios["Improvement"][0].Title, Author: NadineId, Name: "equipment-return-checklist.txt",
+                    Type: "text/plain", Description: "Pilot worksheet for two equipment returns.",
+                    Body: "ACME EQUIPMENT RETURN PILOT\r\nRecord the ticket reference and receiving colleague.\r\n[ ] Laptop and charger returned to Service Desk.\r\n[ ] Lab pass handed to reception.\r\n[ ] Spare kit counted with Field Operations.\r\nRecord any missing items and minutes spent following up.\r\n"),
+                (Title: Scenarios["ProductNews"][4].Title, Author: MaraId, Name: "puddle-patrol-instruction-card.txt",
+                    Type: "text/plain", Description: "The complete instructions for the tabletop watchdog.",
+                    Body: "ACME PUDDLE PATROL\r\n1. Place an empty coaster on a flat desk.\r\n2. Stand the dog beside it.\r\n3. Press the paw button once for one wag.\r\nThe dog is a desk toy. It detects nothing and provides no security.\r\n")
+            });
 
-            var admin = identities.First(i => i.Email == "admin@kleenestar.org");
-            var alice = identities.First(i => i.Email == "alice.engineer@kleenestar.org");
-            var support = identities.First(i => i.Email == "support@kleenestar.org");
-            var marketer = identities.First(i => i.Email == "marketer@kleenestar.org");
-
-            var objects = db.Objects
-                .Include(o => o.Class)
-                .AsNoTracking()
-                .ToList();
-
-            // anchor timestamps to a stable point so the seed produces chronologically
-            // sensible results without rewriting every run.
-            var anchor = new DateTime(2026, 5, 1, 9, 0, 0, DateTimeKind.Utc);
-
-            foreach (var obj in objects)
+            var titles = files.Select(file => file.Title).ToArray();
+            var objects = db.Objects.Where(obj => titles.Contains(obj.Summary)).ToLookup(obj => obj.Summary);
+            var authors = db.Identities.Select(x => x.Id).ToHashSet();
+            foreach (var file in files.Where(file => authors.Contains(file.Author)))
             {
-                var templates = GetAttachmentTemplatesForClass(obj.Class?.Name);
-                if (templates.Count == 0)
-                {
-                    continue;
-                }
-
-                // the seed writes through the context rather than through ModelHub.Add, so the
-                // version each row holds among the files of its name is counted here - a template
-                // catalogue that ever repeats a name then seeds a version chain rather than two
-                // files that collide
-                var chains = new Dictionary<string, int>();
-
-                var minute = 0;
-                foreach (var t in templates)
+                foreach (var obj in objects[file.Title])
                 {
                     var id = Guid.NewGuid();
-                    var uploader = ResolveSeedAuthor(t.Uploader, admin, alice, support, marketer);
-                    var version = chains.TryGetValue(t.FileName, out var previous) ? previous + 1 : 1;
-                    chains[t.FileName] = version;
-
-                    // seed a small textual placeholder payload so the download endpoint
-                    // returns a real (if tiny) file for every seeded attachment instead of
-                    // a 404 — the seed never carries the original multi-kilobyte binary.
-                    var content = System.Text.Encoding.UTF8.GetBytes(
-                        $"KleeneStar seed attachment\r\n" +
-                        $"File: {t.FileName}\r\n" +
-                        $"Object: {obj.Key} — {obj.Summary}\r\n" +
-                        $"{t.Description}\r\n");
-
+                    var content = Encoding.UTF8.GetBytes(file.Body);
                     db.Attachments.Add(new Attachment
                     {
                         Id = id,
                         ObjectId = obj.Id,
-                        UploaderId = uploader.Id,
-                        FileName = t.FileName,
-                        // the seeded payload is a small text placeholder, so serve it as
-                        // text/plain — the realistic file extension still drives the list
-                        // icon, but the browser renders the placeholder cleanly on download
-                        // instead of failing to parse it as a binary of the declared type.
-                        ContentType = "text/plain",
-                        Version = version,
-                        Size = t.Size,
-                        // nominal on-disk location; the payload itself lives in Content.
-                        StoragePath = $"attachments/{obj.Key}/{id}/{t.FileName}",
+                        UploaderId = file.Author,
+                        FileName = file.Name,
+                        ContentType = file.Type,
+                        Version = 1,
+                        Size = content.LongLength,
+                        StoragePath = $"attachments/{obj.Key}/{id}/{file.Name}",
                         Content = content,
-                        Description = t.Description,
+                        Description = file.Description,
                         State = AttachmentState.Active,
-                        Created = anchor.AddMinutes(minute),
-                        Updated = anchor.AddMinutes(minute)
+                        Created = obj.Created.AddHours(2),
+                        Updated = obj.Created.AddHours(2)
                     });
-
-                    minute += 23;
                 }
-            }
-        }
-
-        /// <summary>
-        /// Describes a single seed attachment: its file name, MIME type, size in bytes,
-        /// a short human description and the seed identity that uploaded it.
-        /// </summary>
-        /// <param name="FileName">The original file name including extension.</param>
-        /// <param name="ContentType">The MIME content type.</param>
-        /// <param name="Size">The file size in bytes.</param>
-        /// <param name="Description">A short description of the file.</param>
-        /// <param name="Uploader">The seed identity that uploaded the file.</param>
-        private sealed record AttachmentTemplate(string FileName, string ContentType, long Size, string Description, SeedAuthor Uploader);
-
-        /// <summary>
-        /// Returns the catalogue of seed attachments for the supplied class name. The
-        /// content is intentionally short and class-flavoured so a fresh install shows a
-        /// realistic file list instead of placeholder rows.
-        /// </summary>
-        /// <param name="className">The class name of the object (may be <c>null</c>).</param>
-        /// <returns>The list of attachment templates; may be empty.</returns>
-        private static IReadOnlyList<AttachmentTemplate> GetAttachmentTemplatesForClass(string className)
-        {
-            switch (className)
-            {
-                case "Incident":
-                    return
-                    [
-                        new("incident-timeline.pdf", "application/pdf", 184_320, "Chronological timeline of the outage.", SeedAuthor.Support),
-                        new("gateway-logs.txt", "text/plain", 51_200, "Raw VPN gateway log excerpt.", SeedAuthor.Alice),
-                    ];
-
-                case "Problem":
-                    return
-                    [
-                        new("root-cause-analysis.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 96_540, "5-whys root cause analysis write-up.", SeedAuthor.Admin),
-                    ];
-
-                case "Change":
-                case "ChangeRequest":
-                    return
-                    [
-                        new("change-plan.pdf", "application/pdf", 142_880, "Implementation and rollback plan.", SeedAuthor.Admin),
-                        new("cab-approval.png", "image/png", 73_410, "Signed CAB approval screenshot.", SeedAuthor.Support),
-                    ];
-
-                case "ServiceRequest":
-                    return
-                    [
-                        new("asset-quote.pdf", "application/pdf", 65_220, "Hardware quote from the supplier.", SeedAuthor.Support),
-                    ];
-
-                case "Bug":
-                    return
-                    [
-                        new("stacktrace.txt", "text/plain", 12_540, "Full stack trace from the develop branch.", SeedAuthor.Alice),
-                        new("repro-recording.gif", "image/gif", 1_048_576, "Screen recording reproducing the defect.", SeedAuthor.Alice),
-                    ];
-
-                case "Feature":
-                    return
-                    [
-                        new("design-mockup.png", "image/png", 524_288, "High-fidelity mockup of the new feature.", SeedAuthor.Marketer),
-                        new("implementation-plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 88_064, "Task breakdown and estimates.", SeedAuthor.Alice),
-                    ];
-
-                case "Knowledge":
-                case "Documentation":
-                    return
-                    [
-                        new("how-to-guide.pdf", "application/pdf", 210_944, "Step-by-step how-to guide.", SeedAuthor.Alice),
-                    ];
-
-                case "Onboarding":
-                    return
-                    [
-                        new("welcome-pack.pdf", "application/pdf", 256_000, "New-hire welcome pack.", SeedAuthor.Admin),
-                        new("first-week-schedule.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 41_984, "First-week onboarding schedule.", SeedAuthor.Support),
-                    ];
-
-                case "Invoice":
-                case "PurchaseOrder":
-                    return
-                    [
-                        new("invoice.pdf", "application/pdf", 78_336, "Scanned invoice document.", SeedAuthor.Admin),
-                    ];
-
-                default:
-                    return
-                    [
-                        new("summary.pdf", "application/pdf", 102_400, "Summary document for the object.", SeedAuthor.Support),
-                    ];
             }
         }
     }

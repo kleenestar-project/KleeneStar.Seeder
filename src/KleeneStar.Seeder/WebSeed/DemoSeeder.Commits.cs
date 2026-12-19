@@ -1,9 +1,8 @@
-﻿using KleeneStar.Model;
+using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace KleeneStar.Seeder
@@ -26,8 +25,7 @@ namespace KleeneStar.Seeder
         /// <list type="number">
         /// <item>a genesis commit carrying its full state as it would have been created —
         /// unassigned, and at the entry status of its workflow;</item>
-        /// <item>a transition commit whenever the object's workflow field has since moved off
-        /// that entry status;</item>
+        /// <item>a transition commit for each step from intake to its current status;</item>
         /// <item>an update commit whenever the object has an assignee.</item>
         /// </list>
         /// A commit that would carry no change is not written, so an object that was seeded
@@ -42,11 +40,20 @@ namespace KleeneStar.Seeder
                 .ThenBy(o => o.Key)
                 .ToList();
 
-            if (objects.Count == 0)
+            if (objects.Count > 0)
             {
-                return;
+                SeedCommits(db, objects, db.Values.AsNoTracking().ToList());
             }
+        }
 
+        /// <summary>
+        /// Builds history for a supplied group of records from their current field values.
+        /// </summary>
+        /// <param name="db">The database context receiving the commits.</param>
+        /// <param name="objects">The objects whose history is being seeded.</param>
+        /// <param name="currentValues">The persisted or newly added values of those objects.</param>
+        private static void SeedCommits(KleeneStarDbContext db, IReadOnlyList<Model.Entities.Object> objects, IEnumerable<Value> currentValues)
+        {
             var identities = db.Identities
                 .AsNoTracking()
                 .ToDictionary(x => x.Id, x => x.Name);
@@ -58,13 +65,11 @@ namespace KleeneStar.Seeder
 
             var fieldsById = fields.ToDictionary(x => x.Id, x => x);
 
-            var valuesByObject = db.Values
-                .AsNoTracking()
-                .ToList()
+            var valuesByObject = currentValues
                 .GroupBy(x => x.ObjectId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
-            var entryStatusByWorkflow = ResolveEntryStatuses(db);
+            var statusPaths = WorkflowStatusNames(db);
 
             foreach (var entity in objects)
             {
@@ -73,12 +78,9 @@ namespace KleeneStar.Seeder
                     fieldsById.TryGetValue(x.FieldId, out var field) &&
                     field.FieldType == FieldType.Workflow);
 
-                var entryStatus = workflowValue is not null &&
-                    fieldsById.TryGetValue(workflowValue.FieldId, out var workflowField) &&
-                    workflowField.WorkflowId.HasValue &&
-                    entryStatusByWorkflow.TryGetValue(workflowField.WorkflowId.Value, out var start)
-                        ? start
-                        : null;
+                var path = statusPaths.GetValueOrDefault(entity.ClassId, []);
+                var currentStatus = workflowValue is null ? -1 : Array.IndexOf(path, workflowValue.Data);
+                var entryStatus = currentStatus >= 0 ? path[0] : null;
 
                 var author = entity.CreatorId;
                 var authorName = author.HasValue && identities.TryGetValue(author.Value, out var name) ? name : null;
@@ -96,8 +98,6 @@ namespace KleeneStar.Seeder
                 AddSystemChange(genesis, "state", null, entity.State.ToString());
                 AddSystemChange(genesis, "kind", null, entity.Kind);
                 AddSystemChange(genesis, "parent", null, entity.ParentId?.ToString());
-                AddSystemChange(genesis, "sprint", null, entity.SprintId?.ToString());
-                AddSystemChange(genesis, "storypoints", null, entity.StoryPoints?.ToString(CultureInfo.InvariantCulture));
 
                 foreach (var value in values.OrderBy(x => fieldsById.TryGetValue(x.FieldId, out var f) ? f.Name : string.Empty))
                 {
@@ -115,16 +115,12 @@ namespace KleeneStar.Seeder
 
                 db.Commits.Add(genesis);
 
-                // 2 - the transition that brought the object to the status it is in now
-                if (workflowValue is not null &&
-                    entryStatus is not null &&
-                    !string.Equals(entryStatus, workflowValue.Data, StringComparison.OrdinalIgnoreCase) &&
-                    fieldsById.TryGetValue(workflowValue.FieldId, out var statusField))
+                // each transition follows the next allowed edge toward the current status
+                for (var i = 1; i <= currentStatus; i++)
                 {
-                    var transition = NewCommit(entity, ref number, ref parent, CommitType.Transitioned, author, authorName, Later(entity, 1), null);
-
-                    AddFieldChange(transition, statusField, entryStatus, workflowValue.Data);
-
+                    var transition = NewCommit(entity, ref number, ref parent, CommitType.Transitioned,
+                        author, authorName, Later(entity, i), null);
+                    AddFieldChange(transition, fieldsById[workflowValue.FieldId], path[i - 1], path[i]);
                     db.Commits.Add(transition);
                 }
 
@@ -134,53 +130,13 @@ namespace KleeneStar.Seeder
                     var assignedBy = entity.UpdaterId ?? author;
                     var assignedByName = assignedBy.HasValue && identities.TryGetValue(assignedBy.Value, out var updater) ? updater : null;
 
-                    var assignment = NewCommit(entity, ref number, ref parent, CommitType.Updated, assignedBy, assignedByName, Later(entity, 2), null);
+                    var assignment = NewCommit(entity, ref number, ref parent, CommitType.Updated, assignedBy, assignedByName, Later(entity, Math.Max(0, currentStatus) + 1), null);
 
                     AddSystemChange(assignment, "assignee", null, entity.AssigneeId.Value.ToString());
 
                     db.Commits.Add(assignment);
                 }
             }
-        }
-
-        /// <summary>
-        /// Returns the name of the entry status of each workflow: the one marked as a start
-        /// state, or the first participating status when the workflow marks none.
-        /// </summary>
-        /// <param name="db">The database context.</param>
-        /// <returns>The entry status name per workflow id.</returns>
-        private static Dictionary<Guid, string> ResolveEntryStatuses(KleeneStarDbContext db)
-        {
-            var workflows = db.Workflows
-                .AsNoTracking()
-                .Include(x => x.Statuses)
-                .Include(x => x.WorkflowStatuses)
-                .ToList();
-
-            var result = new Dictionary<Guid, string>();
-
-            foreach (var workflow in workflows)
-            {
-                var statuses = workflow.Statuses ?? [];
-
-                if (statuses.Count == 0)
-                {
-                    continue;
-                }
-
-                var startId = (workflow.WorkflowStatuses ?? [])
-                    .Where(x => x.IsStart)
-                    .Select(x => (Guid?)x.StatusId)
-                    .FirstOrDefault();
-
-                var start = startId.HasValue
-                    ? statuses.FirstOrDefault(x => x.Id == startId.Value)
-                    : null;
-
-                result[workflow.Id] = (start ?? statuses[0]).Name;
-            }
-
-            return result;
         }
 
         /// <summary>

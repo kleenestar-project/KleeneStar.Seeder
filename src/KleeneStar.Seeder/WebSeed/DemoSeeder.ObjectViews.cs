@@ -2,6 +2,7 @@
 using KleeneStar.Model.Entities;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace KleeneStar.Seeder
 {
@@ -216,21 +217,22 @@ namespace KleeneStar.Seeder
                 });
             }
 
-            foreach (var workspace in db.Workspaces)
+            foreach (var workspace in db.Workspaces.Where(x => !x.Abstract))
             {
-                if (_objectViewIds.TryGetValue(workspace.Id, out var ids))
+                var developmentDepartment = workspace.InheritedId == Guid.Parse(DevelopmentWorkspaceId);
+                if (_objectViewIds.TryGetValue(workspace.Id, out var ids) || developmentDepartment)
                 {
-                    add(ids[6], workspace.Id, ObjectKind.Issue, "Issues",
+                    add(ids?[6] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Issue, "Issues",
                         $"Most recently updated issues of {workspace.Name} with personal filters.",
                         ObjectViewType.Issues, 0);
 
                     // ids[0] and ids[1] - the former table and list tabs - are left unused
                     // like ids[5]: the issues view is the table of the overview already
-                    add(ids[2], workspace.Id, ObjectKind.Issue, "Dashboard",
+                    add(ids?[2] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Issue, "Dashboard",
                         $"Aggregated dashboard for {workspace.Name}.",
                         ObjectViewType.Dashboard, 1);
 
-                    add(ids[3], workspace.Id, ObjectKind.Issue, "Kanban",
+                    add(ids?[3] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Issue, "Kanban",
                         $"Kanban board of {workspace.Name} issues grouped by status.",
                         ObjectViewType.Kanban, 2);
 
@@ -238,24 +240,24 @@ namespace KleeneStar.Seeder
                     // is seeded. ids[5] — the former backlog tab — is deliberately left
                     // unused: the ids are well-known and reusing it for something else
                     // would collide with the row an existing database still carries.
-                    add(ids[4], workspace.Id, ObjectKind.Issue, "Scrum",
+                    add(ids?[4] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Issue, "Scrum",
                         $"Active Scrum sprint and product backlog for {workspace.Name}.",
                         ObjectViewType.ScrumSprint, 3);
                 }
 
-                if (_assetObjectViewIds.TryGetValue(workspace.Id, out var assetIds))
+                if (_assetObjectViewIds.TryGetValue(workspace.Id, out var assetIds) || developmentDepartment)
                 {
-                    add(assetIds[0], workspace.Id, ObjectKind.Asset, "Assets",
+                    add(assetIds?[0] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Asset, "Assets",
                         $"Most recently updated assets of {workspace.Name} with personal filters.",
                         ObjectViewType.Assets, 0);
 
                     // assetIds[1] and assetIds[2] - the former table and list tabs - are left
                     // unused, as on the issue side
-                    add(assetIds[3], workspace.Id, ObjectKind.Asset, "Dashboard",
+                    add(assetIds?[3] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Asset, "Dashboard",
                         $"Aggregated dashboard for {workspace.Name} assets.",
                         ObjectViewType.Dashboard, 1);
 
-                    add(assetIds[4], workspace.Id, ObjectKind.Asset, "Kanban",
+                    add(assetIds?[4] ?? Guid.NewGuid(), workspace.Id, ObjectKind.Asset, "Kanban",
                         $"Kanban board of {workspace.Name} assets grouped by status.",
                         ObjectViewType.Kanban, 2);
                 }
