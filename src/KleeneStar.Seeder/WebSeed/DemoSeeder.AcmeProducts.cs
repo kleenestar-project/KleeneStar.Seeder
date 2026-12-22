@@ -87,11 +87,11 @@ namespace KleeneStar.Seeder
             foreach (var record in updated)
             {
                 var replacements = earlierNotes[record.Id].Zip(BuildSeedThread(record))
-                    .Where(pair => pair.First.Author == pair.Second.Author && pair.First.Html != pair.Second.Html)
-                    .ToDictionary(pair => (pair.First.Author, pair.First.Html), pair => pair.Second.Html);
+                    .Where(pair => pair.First.Author == pair.Second.Author && pair.First.Body != pair.Second.Body)
+                    .ToDictionary(pair => (pair.First.Author, SeedContentKey(pair.First.Body)), pair => pair.Second.Body);
                 foreach (var comment in comments[record.Id])
                 {
-                    if (replacements.TryGetValue((comment.Author.UserName, comment.Content), out var text))
+                    if (replacements.TryGetValue((comment.Author.UserName, SeedContentKey(comment.Content)), out var text))
                     {
                         comment.Content = text;
                     }

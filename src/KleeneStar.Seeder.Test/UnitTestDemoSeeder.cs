@@ -1,3 +1,5 @@
+using WebExpress.WebUI.WebEditor;
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -368,8 +370,9 @@ namespace KleeneStar.Seeder.Test
             var incident = db.Objects.Single(o => o.Summary == "Hamburg A03 Window Parade lap missing from ParadeDesk");
             var thread = db.Comments.Where(c => c.ObjectId == incident.Id).ToList();
             var first = Assert.Single(thread, comment => comment.IsPinned);
-            Assert.Contains(thread, comment => comment.Content.Contains("<img", StringComparison.Ordinal));
-            Assert.Contains("<ul>", first.Content);
+            Assert.Contains(thread, comment => ProseText.Images(comment.Content).Count > 0);
+            Assert.Contains("\"type\":\"ul\"", first.Content);
+            Assert.All(db.Comments, comment => Assert.True(EditorState.IsState(comment.Content)));
             var reply = Assert.Single(thread, comment => comment.ParentCommentId == first.Id);
             Assert.Contains("14:02", first.Content);
             Assert.Contains("14:03", reply.Content);
@@ -1214,12 +1217,12 @@ namespace KleeneStar.Seeder.Test
                 Assert.False(db.Objects.Any(o => o.ParentId == home.Id));
                 Assert.False(db.Comments.Any(c => c.ObjectId == home.Id));
                 Assert.StartsWith(workspace.Key + "-", home.Key);
-                Assert.Contains("<h2>", home.Description);
+                Assert.Contains("\"type\":\"h2\"", home.Description);
                 Assert.Equal(Model.Entities.ObjectKind.Document, host.Kind);
                 Assert.True(host.Renderer is null || host.Renderer == Model.Entities.ObjectRenderer.Prose);
 
                 var name = $"home-{workspace.Key.ToLowerInvariant()}.svg";
-                Assert.StartsWith($"<p><img src=\"/kleenestar/kleenestar.seeder/assets/img/{name}\" alt=\"", home.Description);
+                Assert.Equal([$"/kleenestar/kleenestar.seeder/assets/img/{name}"], ProseText.Images(home.Description));
                 using var asset = typeof(DemoSeeder).Assembly.GetManifestResourceStream($"KleeneStar.Seeder.Assets.img/{name}");
                 Assert.NotNull(asset);
                 var svg = XDocument.Load(asset).Root;
@@ -1249,8 +1252,10 @@ namespace KleeneStar.Seeder.Test
             var financeHome = workspaces.Single(w => w.Key == "FIN").HomeId.Value;
             var hrHome = workspaces.Single(w => w.Key == "HR").HomeId.Value;
             var productHome = workspaces.Single(w => w.Key == "PM").HomeId.Value;
-            var financeBody = banners["FIN"][(banners["FIN"].IndexOf("</p>", StringComparison.Ordinal) + "</p>".Length)..];
-            var productBody = banners["PM"][(banners["PM"].IndexOf("</p>", StringComparison.Ordinal) + "</p>".Length)..];
+
+            // an earlier version stored the page as markup, without the picture it starts with
+            var financeBody = EditorState.ToHtml(WithoutBanner(banners["FIN"]));
+            var productBody = WithoutBanner(banners["PM"]);
             const string authoredBody = "<p>Welcome from People Operations.</p>";
             const string draftBody = "<p>Product planning draft.</p>";
 
@@ -1278,6 +1283,19 @@ namespace KleeneStar.Seeder.Test
         /// Verifies that a referenced document without parent and children but with comments is
         /// not adopted as the home page: the next seed creates a new home page.
         /// </summary>
+        /// <summary>
+        /// Removes the first block of a seeded home page, its picture.
+        /// </summary>
+        /// <param name="description">The document.</param>
+        /// <returns>The document without the picture.</returns>
+        private static string WithoutBanner(string description)
+        {
+            var document = System.Text.Json.Nodes.JsonNode.Parse(description);
+            document["doc"]["children"].AsArray().RemoveAt(0);
+
+            return document.ToJsonString();
+        }
+
         [Fact]
         public async Task SeedWorkspaceHomesLeavesACommentedPageAPage()
         {

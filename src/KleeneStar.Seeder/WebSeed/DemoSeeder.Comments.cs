@@ -1,10 +1,10 @@
+using KleeneStar.Core.WebControl;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 
 namespace KleeneStar.Seeder
 {
@@ -17,9 +17,9 @@ namespace KleeneStar.Seeder
         /// Represents a formatted sample comment or a reply to an earlier sample comment.
         /// </summary>
         /// <param name="Author">The author's demo account name.</param>
-        /// <param name="Html">The comment body in the editor's HTML format.</param>
+        /// <param name="Body">The comment body: an editor document, or the notation <see cref="SeedDocument"/> reads.</param>
         /// <param name="ReplyTo">The zero-based index of the parent comment, if any.</param>
-        private sealed record SeedNote(string Author, string Html, int? ReplyTo = null);
+        private sealed record SeedNote(string Author, string Body, int? ReplyTo = null);
 
         /// <summary>
         /// Writes conversations with varied lengths, cross-team replies and occasional acknowledgements.
@@ -65,7 +65,7 @@ namespace KleeneStar.Seeder
                         ObjectId = obj.Id,
                         AuthorId = author,
                         ParentCommentId = parent,
-                        Content = note.Html,
+                        Content = note.Body,
                         State = CommentState.Active,
                         IsPinned = i == 0 && isScenario && obj.Kind == ObjectKind.Issue,
                         Created = created,
@@ -105,7 +105,7 @@ namespace KleeneStar.Seeder
             var specific = AuthoredSeedThread(obj.Summary);
             if (specific is not null)
             {
-                return specific;
+                return [.. specific.Select(x => x with { Body = SeedDocument(x.Body) })];
             }
 
             var (author, note, responder, reply) = SeedConversation(obj);
@@ -134,12 +134,12 @@ namespace KleeneStar.Seeder
 
             if (variant > 2)
             {
-                notes.Add(new(author, "<p><em>Added to the handover agenda for the next review.</em></p>", 2));
+                notes.Add(new(author, SeedDocument("*Added to the handover agenda for the next review.*"), 2));
             }
 
             if (variant > 3)
             {
-                notes.Add(new(responder, "<p>The next reviewer has the current notes. They will record the outcome here after the check.</p>", 2));
+                notes.Add(new(responder, SeedDocument("The next reviewer has the current notes. They will record the outcome here after the check."), 2));
             }
 
             return notes;
@@ -154,66 +154,66 @@ namespace KleeneStar.Seeder
         {
             DeskWorkflowCollectionTitle =>
             [
-                new("vesper.null", "<p><strong>From the launch review</strong></p><blockquote>It is a pleasure to approve something that leaves only a tiny star. Thank you to everyone who helped us get the saucer glaze right.</blockquote>"),
-                new("anika.singh", "<p>The carousel now has three identical blank tickets. I will keep one spare set in the sample drawer so the showroom can replace a bent ticket.</p>", 0),
-                new("isabel.costa", "<p>At reception, please keep the ivory saucer under the stamp. The display note tells visitors how to wipe the star away before the next turn.</p>"),
-                new("henk.bakker", "<p>The glass bars look best on the west shelf after lunch. The photo team confirmed the frame has room for all three colours.</p>")
+                new("vesper.null", "**From the launch review**\n> It is a pleasure to approve something that leaves only a tiny star. Thank you to everyone who helped us get the saucer glaze right.\n"),
+                new("anika.singh", "The carousel now has three identical blank tickets. I will keep one spare set in the sample drawer so the showroom can replace a bent ticket.\n", 0),
+                new("isabel.costa", "At reception, please keep the ivory saucer under the stamp. The display note tells visitors how to wipe the star away before the next turn.\n"),
+                new("henk.bakker", "The glass bars look best on the west shelf after lunch. The photo team confirmed the frame has room for all three colours.\n")
             ],
             "Hamburg A03 Window Parade lap missing from ParadeDesk" =>
             [
-                new("alice.engineer", "<p><strong>Reception log</strong></p><ul><li>A03 is on the paper lap sheet.</li><li>One lap finished at 14:02.</li><li>A02 recorded its turn normally.</li></ul>"),
-                new("ravi.mehta", "<p>The tablet reconnected at <strong>14:03</strong>. Please keep the original finish time on the paper sheet while I compare the board.</p>", 0),
-                new("leo.moretti", "<p>The picture shows the A03 locomotive. The timeline in Files has the flag's return to the station and the tablet reconnect.</p>"
+                new("alice.engineer", "**Reception log**\n- A03 is on the paper lap sheet.\n- One lap finished at 14:02.\n- A02 recorded its turn normally.\n"),
+                new("ravi.mehta", "The tablet reconnected at **14:03**. Please keep the original finish time on the paper sheet while I compare the board.\n", 0),
+                new("leo.moretti", "The picture shows the A03 locomotive. The timeline in Files has the flag's return to the station and the tablet reconnect.\n"
                     + CommentPicture("window-parade.jpg", "A tiny locomotive and one felt flag under a glass dome."))
             ],
             "Meet Cloud Anchor, a tiny cloud with a very official tether" =>
             [
-                new("vesper.null", "<p><strong>From the launch table</strong></p><blockquote>The cloud seems perfectly content. Thank you to everyone who tied practice bows with me.</blockquote>"),
-                new("marketing.user", $"<p>The <a href=\"{KleeneStarPlugin.DocumentRoot}cloud-anchor-press-card.txt\">Cloud Anchor press card</a> lists the cloud, plinth and ribbon. Please use its plain-language product description in the catalogue.</p>", 0),
-                new("anika.singh", "<p>The pale set makes the soft ribbon visible at desk scale. This shot shows where the little plinth ends.</p>"
+                new("vesper.null", "**From the launch table**\n> The cloud seems perfectly content. Thank you to everyone who tied practice bows with me.\n"),
+                new("marketing.user", $"The [Cloud Anchor press card]({KleeneStarPlugin.DocumentRoot}cloud-anchor-press-card.txt) lists the cloud, plinth and ribbon. Please use its plain-language product description in the catalogue.\n", 0),
+                new("anika.singh", "The pale set makes the soft ribbon visible at desk scale. This shot shows where the little plinth ends.\n"
                     + CommentPicture("cloud-anchor.jpg", "The ceramic cloud with its ribbon and plinth.")),
-                new("mara.voss", "<p><em>Approved for the first page of the launch deck.</em> Thanks for keeping the bow in the final shot.</p>", 2)
+                new("mara.voss", "*Approved for the first page of the launch deck.* Thanks for keeping the bow in the final shot.\n", 2)
             ],
             "Button Bloom puts one petal on the agenda" =>
             [
-                new("elif.demir", "<p><strong>Copy check</strong></p><ul><li>Name the fabric daisy and the brass button.</li><li>Show one gentle petal movement.</li><li>Let the visitor try it before offering the instruction card.</li></ul>")
+                new("elif.demir", "**Copy check**\n- Name the fabric daisy and the brass button.\n- Show one gentle petal movement.\n- Let the visitor try it before offering the instruction card.\n")
             ],
             "ACME presents Status Stone, the pebble with a status" =>
             [
-                new("vesper.null", "<p><strong>Executive launch note</strong></p><blockquote>The stone is present. We have met every objective.</blockquote>"),
-                new("marketing.user", $"<p>Use the <a href=\"{KleeneStarPlugin.DocumentRoot}status-stone-press-card.txt\">Status Stone press card</a> when writing the catalogue entry. The amber light means the pebble is present.</p>", 0),
-                new("anika.singh", "<p>The small cradle photographed better with a slightly off-centre stone. The alternate shot makes the scale clearer.</p>"
+                new("vesper.null", "**Executive launch note**\n> The stone is present. We have met every objective.\n"),
+                new("marketing.user", $"Use the [Status Stone press card]({KleeneStarPlugin.DocumentRoot}status-stone-press-card.txt) when writing the catalogue entry. The amber light means the pebble is present.\n", 0),
+                new("anika.singh", "The small cradle photographed better with a slightly off-centre stone. The alternate shot makes the scale clearer.\n"
                     + CommentPicture("status-stone.jpg", "The pebble in its titanium cradle.")),
-                new("mara.voss", "<p><em>Approved for the first page of the launch deck.</em></p>", 2)
+                new("mara.voss", "*Approved for the first page of the launch deck.*\n", 2)
             ],
             "QuietBell Reserve rings in a new era of silence" =>
             [
-                new("elif.demir", "<p><strong>Copy check</strong></p><ul><li>Describe the dome as satin brass.</li><li>State that the bell is silent.</li><li>Leave the clapper out of the box contents.</li></ul>")
+                new("elif.demir", "**Copy check**\n- Describe the dome as satin brass.\n- State that the bell is silent.\n- Leave the clapper out of the box contents.\n")
             ],
             "Puddle Patrol, the tiny robot watchdog for an empty coaster" =>
             [
-                new("mara.voss", "<p><strong>Launch sample checked.</strong> The dog can stay beside the coaster in the catalogue photograph.</p>"
+                new("mara.voss", "**Launch sample checked.** The dog can stay beside the coaster in the catalogue photograph.\n"
                     + CommentPicture("puddle-patrol.jpg", "Puddle Patrol posing beside its felt coaster.")),
-                new("ravi.mehta", "<p>The paw button produces <em>one</em> wag. I confirmed the dog has no sensors or alert features.</p>", 0),
-                new("vesper.null", "<blockquote>The coaster has never looked more secure or been any more secure.</blockquote>", 0),
-                new("support.user", "<p><strong>Support note</strong> If a visitor wants to know what it guards, point to the empty coaster and let the visitor make up the rest.</p>"),
-                new("elif.demir", "<p>The instruction card will say <code>Press paw once</code> and show where to place the coaster.</p>", 3)
+                new("ravi.mehta", "The paw button produces *one* wag. I confirmed the dog has no sensors or alert features.\n", 0),
+                new("vesper.null", "> The coaster has never looked more secure or been any more secure.\n", 0),
+                new("support.user", "**Support note** If a visitor wants to know what it guards, point to the empty coaster and let the visitor make up the rest.\n"),
+                new("elif.demir", "The instruction card will say `Press paw once` and show where to place the coaster.\n", 3)
             ],
             "ACME organisation chart" =>
             [
-                new("ingrid.falk", "<p><strong>Directory review</strong> The chart matches the current department leads. PROD is the department abbreviation for the Product Management workspace.</p>"),
-                new("vesper.null", "<p>Approved. Keep a single chart for all six departments and put dated changes in the company handbook.</p>", 0)
+                new("ingrid.falk", "**Directory review** The chart matches the current department leads. PROD is the department abbreviation for the Product Management workspace.\n"),
+                new("vesper.null", "Approved. Keep a single chart for all six departments and put dated changes in the company handbook.\n", 0)
             ],
             "Review Samuel Mensah’s progression to field technician II" =>
             [
-                new("nadine.okafor", "<p><strong>For the HR reviewer</strong></p><ul><li>The supervisor confirmed the three qualified tasks.</li><li>Confirm the internal band before sending the increase to Finance.</li></ul>"),
-                new("ingrid.falk", "<p>The role evidence matches the responsibilities. Record the approved effective date before sending the payroll notice.</p>", 0)
+                new("nadine.okafor", "**For the HR reviewer**\n- The supervisor confirmed the three qualified tasks.\n- Confirm the internal band before sending the increase to Finance.\n"),
+                new("ingrid.falk", "The role evidence matches the responsibilities. Record the approved effective date before sending the payroll notice.\n", 0)
             ],
             "Trial a single checklist for employee equipment returns" =>
             [
-                new("imani.brooks", "<p>The first trial includes two scheduled returns. The <em>equipment return checklist</em> in Files uses the three records already required by the teams.</p>"),
-                new("nadine.okafor", "<p>Record the time spent chasing items after each handover. Compare the total after the second return.</p>", 0),
-                new("ingrid.falk", "<p><strong>Decision gate</strong> Adopt the checklist if the number of missing items drops and the shift leads can still find the pass and kit entries.</p>")
+                new("imani.brooks", "The first trial includes two scheduled returns. The *equipment return checklist* in Files uses the three records already required by the teams.\n"),
+                new("nadine.okafor", "Record the time spent chasing items after each handover. Compare the total after the second return.\n", 0),
+                new("ingrid.falk", "**Decision gate** Adopt the checklist if the number of missing items drops and the shift leads can still find the pass and kit entries.\n")
             ],
             _ => null
         };
@@ -223,18 +223,18 @@ namespace KleeneStar.Seeder
         /// </summary>
         /// <param name="label">The short purpose of the note.</param>
         /// <param name="text">The plain-text note.</param>
-        /// <returns>Escaped HTML for the comment control.</returns>
+        /// <returns>The editor document.</returns>
         private static string FormatNote(string label, string text) =>
-            $"<p><strong>{WebUtility.HtmlEncode(label)}</strong> {WebUtility.HtmlEncode(text)}</p>";
+            new ProseDocument().Paragraph(ProseDocument.Text(label, "bold"), ProseDocument.Text(" " + text)).ToString();
 
         /// <summary>
         /// Creates a compact embedded figure for an illustrated comment.
         /// </summary>
         /// <param name="file">The bundled photograph file name.</param>
         /// <param name="alt">The photograph's alternative text.</param>
-        /// <returns>The figure markup accepted by the comment control.</returns>
+        /// <returns>The line <see cref="SeedDocument"/> reads as a picture.</returns>
         private static string CommentPicture(string file, string alt) =>
-            $"<figure><img src=\"{KleeneStarPlugin.ImageRoot}{WebUtility.HtmlEncode(file)}\" alt=\"{WebUtility.HtmlEncode(alt)}\" width=\"320\"></figure>";
+            $"![{alt}]({KleeneStarPlugin.ImageRoot}{file})\n";
 
         /// <summary>
         /// Returns a conversation about the record, with detailed notes for the pilot story.

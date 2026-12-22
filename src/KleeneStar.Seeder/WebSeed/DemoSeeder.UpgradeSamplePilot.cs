@@ -238,7 +238,7 @@ namespace KleeneStar.Seeder
                     if (TryUpdateCatalogueRecord(record, out var current))
                     {
                         updates.Add(record, current);
-                        notes.Add(record.Id, BuildSeedThread(record).Select(note => PilotFingerprint(note.Html)).ToArray());
+                        notes.Add(record.Id, BuildSeedThread(record).Select(note => PilotFingerprint(SeedContentKey(note.Body))).ToArray());
                     }
 
                     continue;
@@ -269,7 +269,7 @@ namespace KleeneStar.Seeder
                 }
 
                 var template = WorkspaceHomes.Single(candidate => Guid.Parse(candidate.WorkspaceId) == workspace.Id);
-                updates.Add(home, (home.Summary, ExpandedWorkspaceHome(template.Body, template.PageIcon)));
+                updates.Add(home, (home.Summary, SeedDocument(ExpandedWorkspaceHome(template.Body, template.PageIcon))));
             }
 
             if (updates.Count == 0)
@@ -455,10 +455,11 @@ namespace KleeneStar.Seeder
                 foreach (var comment in comments[record.Id])
                 {
                     var current = replacements[PilotFingerprint(comment.Content)]
+                        .Concat(replacements[PilotFingerprint(SeedContentKey(comment.Content))])
                         .FirstOrDefault(candidate => candidate.Author == comment.Author.UserName);
                     if (current is not null)
                     {
-                        comment.Content = current.Html;
+                        comment.Content = current.Body;
                     }
                 }
             }

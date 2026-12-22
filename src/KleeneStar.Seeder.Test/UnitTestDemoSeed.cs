@@ -305,7 +305,7 @@ namespace KleeneStar.Seeder.Test
             var homePages = await db.Workspaces.Where(workspace => workspace.HomeId.HasValue)
                 .Select(workspace => workspace.HomeId.Value).ToListAsync(cancellationToken);
             Assert.All(editorial.Where(document => homePages.Contains(document.Id)), document =>
-                Assert.InRange(System.Text.RegularExpressions.Regex.Matches(document.Description, "<h2>").Count, 5, 10));
+                Assert.InRange(System.Text.RegularExpressions.Regex.Matches(document.Description, "\"type\":\"h2\"").Count, 5, 10));
 
             var howToTitles = new[]
             {
