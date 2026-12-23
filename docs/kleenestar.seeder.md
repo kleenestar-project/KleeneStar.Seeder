@@ -9,7 +9,7 @@ plugin adds everything that exists only to demonstrate or test the product.
 |Written by                                          |Data
 |----------------------------------------------------|-------------------------------------------------------------------
 |`KleeneStar.Model` (`KleeneStarDbSeeder.SeedAsync`) |maintenance record, branding record, administrators group (`Group.AdministratorsId`), built-in groups (`Group.AuthenticatedId`, `Group.AnonymousId`), administrator account (`KleeneStarDbSeeder.AdministratorId`, user `admin`, password from `Administrator:InitialPassword`, else `KleeneStarDbSeeder.InitialPassword`, random in `Release`; printed on the console; change required in `Release`), password placeholder upgrade, status categories (ToDo, InProgress, Waiting, Done), relation catalog (eight `ObjectRelationType` rows), audit genesis event |
-|`KleeneStar.Seeder` (`DemoSeeder.SeedAsync`)        |workspace categories, tenants, ACME teams and demo profiles, deputy of the administrator, eleven workspaces (`DemoSeeder.DemoWorkspaceIds`) with team grants, classes, fields, forms, security levels, templates, priorities, statuses, workflows, objects, object classifications, values, commits, labels, shares and watchers, pinned landing documents, insights, object views, sprints (the history of their issues dated into the sprint, so the burndown has moments to measure), saved searches, workspace bookmarks, calendars, SLA policies, comments, attachments, object relations, workspace home pages, audit event of the demo run
+|`KleeneStar.Seeder` (`DemoSeeder.SeedAsync`)        |workspace categories, tenants, ACME teams and demo profiles, deputy of the administrator, eleven workspaces (`DemoSeeder.DemoWorkspaceIds`) with team grants, classes, fields, forms, security levels, templates, priorities, statuses, workflows, objects, object classifications, values, commits, labels, shares and watchers, pinned landing documents, insights, object views, sprints (the history of their issues dated into the sprint, so the burndown has moments to measure), saved searches, workspace bookmarks, calendars, SLA policies, approval policies of `DEV` with approvals in its departments, comments, attachments, object relations, workspace home pages, audit event of the demo run
 
 ## ACME demo company
 
@@ -35,6 +35,10 @@ The development workspace illustrates workspace inheritance in a fresh demo stor
 `DEV` workspace owns the shared class definitions. Software Development (`DEVSW`), Platform
 Engineering (`DEVPLAT`) and Software Quality (`DEVQA`) each inherit directly from `DEV`.
 Their concrete classes derive from the shared classes and hold the operational demo records.
+`DEV` also owns four approval policies (*Release approval*, *Specification review*, *Fix verification*,
+*Pipeline change*) with the access modifier `Protected`, which the departments inherit. Pending, approved
+and rejected approvals are seeded on the departments' objects to match their states; the first pending one
+of a policy is overdue. An existing demo store receives them once `DEV` has no policy.
 
 The ACME issue overview carries two reporting tabs. Revenue covers five completed calendar fiscal years, and
 Product Forecast covers the current year and two following years. All amounts are fictional and shown in

@@ -161,6 +161,9 @@ namespace KleeneStar.Seeder
             // the SLA policies resolve their calendar by name
             await Step(db, "calendars", !db.Calendars.Any(), SeedCalendars);
             await Step(db, "SLA policies", !db.SlaPolicies.Any(), SeedSlas);
+
+            // policies of the abstract development workspace, inherited by its departments
+            await Step(db, "approvals", !db.ApprovalPolicies.Any(x => x.WorkspaceId == Guid.Parse(DevelopmentWorkspaceId)), SeedApprovals);
             await Step(db, "comments", !db.Comments.Any(), SeedComments);
             await Step(db, "attachments", !db.Attachments.Any(), SeedAttachments);
             await Step(db, "object relations", !db.ObjectRelations.Any(), SeedObjectRelations);
