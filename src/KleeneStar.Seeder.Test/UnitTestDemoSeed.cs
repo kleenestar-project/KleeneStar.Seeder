@@ -30,9 +30,9 @@ namespace KleeneStar.Seeder.Test
 
             catalog.Collect(typeof(DemoSeed).Assembly);
 
-            var seed = Assert.Single(catalog.Items);
+            var seed = Assert.Single(catalog.Items, x => x is DemoSeed);
 
-            Assert.IsType<DemoSeed>(seed);
+            Assert.Contains(catalog.Items, x => x is ImportSampleSeed && x.Order > seed.Order);
             Assert.Equal(KleeneStarPlugin.Id, seed.Key);
         }
 

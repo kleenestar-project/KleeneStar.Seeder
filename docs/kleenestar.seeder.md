@@ -111,3 +111,9 @@ image (`BUILD_CONFIGURATION=Release`) start with the base data.
 
 The base seed is tested in `Kleenestar.Model.Test` (`UnitTestKleeneStarDbSeeder`), the plugin seed
 runner in `KleeneStar.Core.Test` (`UnitTestDatabaseStartup`).
+
+## Sample import
+
+`ImportSampleSeed` (order 110) puts `beispiel-assets.csv` into `data/import/CMDB/` and defines the
+import *Beispiel: Assets aus CSV* into the class `Asset`, to be run by hand. There once per database: a removed import does not come back (the audit log
+remembers it), a database set up anew gets it again. An existing file is left as it is.
