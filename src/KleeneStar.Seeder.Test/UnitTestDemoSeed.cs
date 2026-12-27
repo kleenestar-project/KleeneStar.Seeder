@@ -56,6 +56,31 @@ namespace KleeneStar.Seeder.Test
         }
 
         /// <summary>
+        /// Verifies that the service desk has one mail intake with a mapping and a log,
+        /// that nothing of it waits for a mailbox, and that a second run adds nothing.
+        /// </summary>
+        [Fact]
+        public async Task DemoSeedAddsAMailIntake()
+        {
+            await using var db = InMemoryDbContextFactory.Create($"DemoMail_{Guid.NewGuid()}");
+
+            await KleeneStarDbSeeder.SeedAsync(db);
+            await DemoSeeder.SeedAsync(db);
+            await DemoSeeder.SeedAsync(db);
+
+            var inbox = Assert.Single(db.MailInboxes.ToList());
+            var mails = db.InboundMails.ToList();
+
+            Assert.Equal("SD", db.Workspaces.Single(x => x.Id == inbox.WorkspaceId).Key);
+            Assert.Contains("skip", inbox.Mapping);
+            Assert.Equal(5, mails.Count);
+            Assert.All(mails, x => Assert.Equal(inbox.Id, x.InboxId));
+            Assert.DoesNotContain(mails, x => x.State == InboundMailState.Pending);
+            Assert.All(mails.Where(x => x.State != InboundMailState.Processed), x => Assert.NotNull(x.Raw));
+            Assert.All(mails.Where(x => x.State == InboundMailState.Processed), x => Assert.Equal(inbox.ClassId, db.Objects.Single(o => o.Id == x.ObjectId).ClassId));
+        }
+
+        /// <summary>
         /// Verifies that development departments inherit the abstract workspace and hold its operational demo records.
         /// </summary>
         [Fact]

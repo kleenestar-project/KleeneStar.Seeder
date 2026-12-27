@@ -167,6 +167,7 @@ namespace KleeneStar.Seeder
             await Step(db, "comments", !db.Comments.Any(), SeedComments);
             await Step(db, "attachments", !db.Attachments.Any(), SeedAttachments);
             await Step(db, "object relations", !db.ObjectRelations.Any(), SeedObjectRelations);
+            await Step(db, "mail intake", !db.MailInboxes.Any(), SeedMailIntake);
             await Step(db, "current ACME products", !fresh, UpgradeAcmeProducts);
             await Step(db, "showroom sample pilot", !fresh, UpgradeSamplePilot);
             await Step(db, "ACME desk workflow collection", true, SeedDeskWorkflowCollection);
