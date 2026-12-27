@@ -129,6 +129,13 @@ namespace KleeneStar.Seeder
             // a template is bound to the class its objects are created from
             await Step(db, "templates", !db.Templates.Any(), SeedTemplates);
             await Step(db, "priorities", !db.Priorities.Any(), SeedPriorities);
+
+            // the portals assign the service requests written above
+            await Step(db, "service portals", !db.ServicePortals.Any(), SeedServicePortals);
+            await Step(db, "service portal backgrounds", true, SeedPortalBackgrounds);
+
+            // circles of tenants, groups and people requests can be shared with
+            await Step(db, "organizations", !db.Organizations.Any(), SeedOrganizations);
             await Step(db, "statuses", !db.Statuses.Any(), SeedStatuses);
             await Step(db, "workflows", !db.Workflows.Any(), SeedWorkflows);
             await Step(db, "objects", !db.Objects.Any(), SeedObjects);

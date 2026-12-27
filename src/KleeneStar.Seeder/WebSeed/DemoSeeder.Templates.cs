@@ -78,6 +78,9 @@ namespace KleeneStar.Seeder
                         Category = seed.Category,
                         Icon = seed.Icon is null ? null : ImageIcon.FromString(seed.Icon),
                         State = seed.State,
+
+                        // the templates of a portal-visible class are what customers order from
+                        ServiceRequest = cls.PortalVisible && seed.State == TemplateState.Active,
                         Presets = seed.Presets,
                         ClassId = cls.Id,
                         Created = DateTime.UtcNow,
@@ -179,11 +182,11 @@ namespace KleeneStar.Seeder
                 ],
                 ("SD", "ServiceRequest") =>
                 [
-                    new("Hardware Request", "Request new IT equipment such as a laptop, monitor or headset.", "IT Support", "/kleenestar/assets/icons/servicerequest.svg",
+                    new("Hardware Request", "Request new IT equipment such as a laptop, monitor or headset.", "IT Support", "/kleenestar/assets/icons/service-request.svg",
                         Presets: """{"Priority":"Medium","Impact":"Medium","Urgency":"Medium"}"""),
-                    new("Software License", "Request a license for a commercial application.", "IT Support", "/kleenestar/assets/icons/servicerequest.svg",
+                    new("Software License", "Request a license for a commercial application.", "IT Support", "/kleenestar/assets/icons/service-request.svg",
                         Presets: """{"Priority":"Medium","Impact":"Medium","Urgency":"Medium"}"""),
-                    new("Network Access", "Request access to a network share, VPN profile or wireless network.", "Operations", "/kleenestar/assets/icons/servicerequest.svg",
+                    new("Network Access", "Request access to a network share, VPN profile or wireless network.", "Operations", "/kleenestar/assets/icons/service-request.svg",
                         State: TemplateState.Archived)
                 ],
                 ("SD", "Change") =>
