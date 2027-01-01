@@ -129,6 +129,13 @@ namespace KleeneStar.Seeder
             // a template is bound to the class its objects are created from
             await Step(db, "templates", !db.Templates.Any(), SeedTemplates);
             await Step(db, "priorities", !db.Priorities.Any(), SeedPriorities);
+
+            // the portals assign the service requests written above
+            await Step(db, "service portals", !db.ServicePortals.Any(), SeedServicePortals);
+            await Step(db, "service portal backgrounds", true, SeedPortalBackgrounds);
+
+            // circles of tenants, groups and people requests can be shared with
+            await Step(db, "organizations", !db.Organizations.Any(), SeedOrganizations);
             await Step(db, "statuses", !db.Statuses.Any(), SeedStatuses);
             await Step(db, "workflows", !db.Workflows.Any(), SeedWorkflows);
             await Step(db, "objects", !db.Objects.Any(), SeedObjects);
@@ -161,9 +168,13 @@ namespace KleeneStar.Seeder
             // the SLA policies resolve their calendar by name
             await Step(db, "calendars", !db.Calendars.Any(), SeedCalendars);
             await Step(db, "SLA policies", !db.SlaPolicies.Any(), SeedSlas);
+
+            // policies of the abstract development workspace, inherited by its departments
+            await Step(db, "approvals", !db.ApprovalPolicies.Any(x => x.WorkspaceId == Guid.Parse(DevelopmentWorkspaceId)), SeedApprovals);
             await Step(db, "comments", !db.Comments.Any(), SeedComments);
             await Step(db, "attachments", !db.Attachments.Any(), SeedAttachments);
             await Step(db, "object relations", !db.ObjectRelations.Any(), SeedObjectRelations);
+            await Step(db, "mail intake", !db.MailInboxes.Any(), SeedMailIntake);
             await Step(db, "current ACME products", !fresh, UpgradeAcmeProducts);
             await Step(db, "showroom sample pilot", !fresh, UpgradeSamplePilot);
             await Step(db, "ACME desk workflow collection", true, SeedDeskWorkflowCollection);

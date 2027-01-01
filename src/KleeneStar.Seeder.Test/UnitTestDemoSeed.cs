@@ -30,9 +30,9 @@ namespace KleeneStar.Seeder.Test
 
             catalog.Collect(typeof(DemoSeed).Assembly);
 
-            var seed = Assert.Single(catalog.Items);
+            var seed = Assert.Single(catalog.Items, x => x is DemoSeed);
 
-            Assert.IsType<DemoSeed>(seed);
+            Assert.Contains(catalog.Items, x => x is ImportSampleSeed && x.Order > seed.Order);
             Assert.Equal(KleeneStarPlugin.Id, seed.Key);
         }
 
@@ -53,6 +53,31 @@ namespace KleeneStar.Seeder.Test
                 DemoSeeder.DemoWorkspaceIds.OrderBy(x => x),
                 db.Workspaces.Select(x => x.Id).ToList().OrderBy(x => x)
             );
+        }
+
+        /// <summary>
+        /// Verifies that the service desk has one mail intake with a mapping and a log,
+        /// that nothing of it waits for a mailbox, and that a second run adds nothing.
+        /// </summary>
+        [Fact]
+        public async Task DemoSeedAddsAMailIntake()
+        {
+            await using var db = InMemoryDbContextFactory.Create($"DemoMail_{Guid.NewGuid()}");
+
+            await KleeneStarDbSeeder.SeedAsync(db);
+            await DemoSeeder.SeedAsync(db);
+            await DemoSeeder.SeedAsync(db);
+
+            var inbox = Assert.Single(db.MailInboxes.ToList());
+            var mails = db.InboundMails.ToList();
+
+            Assert.Equal("SD", db.Workspaces.Single(x => x.Id == inbox.WorkspaceId).Key);
+            Assert.Contains("skip", inbox.Mapping);
+            Assert.Equal(5, mails.Count);
+            Assert.All(mails, x => Assert.Equal(inbox.Id, x.InboxId));
+            Assert.DoesNotContain(mails, x => x.State == InboundMailState.Pending);
+            Assert.All(mails.Where(x => x.State != InboundMailState.Processed), x => Assert.NotNull(x.Raw));
+            Assert.All(mails.Where(x => x.State == InboundMailState.Processed), x => Assert.Equal(inbox.ClassId, db.Objects.Single(o => o.Id == x.ObjectId).ClassId));
         }
 
         /// <summary>
@@ -94,6 +119,58 @@ namespace KleeneStar.Seeder.Test
                     Assert.Contains(classes, cls => cls.Id == record.ClassId);
                 });
             });
+        }
+
+        /// <summary>
+        /// Verifies that the development workspace owns inheritable approval policies, that the
+        /// approvals lie on objects of its departments in the state the policy leads to, and that a
+        /// second run adds none.
+        /// </summary>
+        [Fact]
+        public async Task DevelopmentApprovalsAreInherited()
+        {
+            // arrange
+            await using var db = InMemoryDbContextFactory.Create($"DevelopmentApprovals_{Guid.NewGuid()}");
+            await KleeneStarDbSeeder.SeedAsync(db);
+
+            // act
+            await DemoSeeder.SeedAsync(db);
+            var count = db.Approvals.Count();
+            await DemoSeeder.SeedAsync(db);
+
+            // validation
+            var development = db.Workspaces.Single(workspace => workspace.Key == "DEV");
+            var policies = db.ApprovalPolicies.ToList();
+            var statuses = db.Statuses.ToDictionary(x => x.Id, x => x.Name);
+
+            Assert.Equal(4, policies.Count);
+            Assert.Equal(count, db.Approvals.Count());
+            Assert.All(policies, policy =>
+            {
+                Assert.Equal(development.Id, policy.WorkspaceId);
+                Assert.Equal(WorkspaceAccessModifier.Protected, policy.AccessModifier);
+
+                var approvals = db.Approvals.Where(x => x.PolicyId == policy.Id).ToList();
+
+                Assert.NotEmpty(approvals);
+                Assert.All(approvals, approval =>
+                {
+                    var record = db.Objects.Single(x => x.Id == approval.ObjectId);
+                    var cls = db.Classes.Single(x => x.Id == record.ClassId);
+                    var expected = statuses[(approval.State switch
+                    {
+                        ApprovalState.Pending => policy.RequestStatusId,
+                        ApprovalState.Approved => policy.ApprovedStatusId,
+                        _ => policy.RejectedStatusId
+                    }).Value];
+
+                    Assert.Equal(policy.ClassId, cls.InheritedId);
+                    Assert.Equal(development.Id, db.Workspaces.Single(x => x.Id == record.WorkspaceId).InheritedId);
+                    Assert.Contains(db.Values, x => x.ObjectId == record.Id && x.Data == expected);
+                });
+            });
+            Assert.Contains(db.Approvals, x => x.State == ApprovalState.Pending);
+            Assert.Contains(db.Approvals, x => x.State == ApprovalState.Rejected);
         }
 
         /// <summary>
@@ -305,7 +382,7 @@ namespace KleeneStar.Seeder.Test
             var homePages = await db.Workspaces.Where(workspace => workspace.HomeId.HasValue)
                 .Select(workspace => workspace.HomeId.Value).ToListAsync(cancellationToken);
             Assert.All(editorial.Where(document => homePages.Contains(document.Id)), document =>
-                Assert.InRange(System.Text.RegularExpressions.Regex.Matches(document.Description, "<h2>").Count, 5, 10));
+                Assert.InRange(System.Text.RegularExpressions.Regex.Matches(document.Description, "\"type\":\"h2\"").Count, 5, 10));
 
             var howToTitles = new[]
             {

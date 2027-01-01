@@ -70,7 +70,7 @@ namespace KleeneStar.Seeder
                     "2A0115472C76AE8057D6434AF41259FC8A35029031B5E7E7BF59D73A89F1795A")
                 {
                     var template = WorkspaceHomes.Single(candidate => candidate.WorkspaceId == AcmeWorkspaceKeyId);
-                    updates.Add(record, (record.Summary, ExpandedWorkspaceHome(template.Body, template.PageIcon)));
+                    updates.Add(record, (record.Summary, SeedDocument(ExpandedWorkspaceHome(template.Body, template.PageIcon))));
                 }
                 else if (original.TryGetValue(record.Summary, out var fingerprints) && fingerprints.Contains(checksum))
                 {

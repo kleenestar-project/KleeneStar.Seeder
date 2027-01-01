@@ -60,11 +60,12 @@ namespace KleeneStar.Seeder
             {
                 var template = homeTemplates[homes[home.Id]];
                 var formerBody = template.Body.Replace(AcmeWelcome, EarlierAcmeWelcome, StringComparison.Ordinal);
-                if (home.Description == template.Body || home.Description == formerBody ||
-                    template.PageIcon == "page-acme" && home.Description == ExpandedWorkspaceHome(formerBody, template.PageIcon))
+                var former = new[] { template.Body, formerBody }
+                    .Concat(template.PageIcon == "page-acme" ? [ExpandedWorkspaceHome(formerBody, template.PageIcon)] : []);
+                if (former.Any(body => SameSeedContent(home.Description, SeedDocument(body))))
                 {
-                    var expanded = ExpandedWorkspaceHome(template.Body, template.PageIcon);
-                    if (home.Description != expanded)
+                    var expanded = SeedDocument(ExpandedWorkspaceHome(template.Body, template.PageIcon));
+                    if (!SameSeedContent(home.Description, expanded))
                     {
                         updates.TryAdd(home, (home.Summary, expanded));
                     }
