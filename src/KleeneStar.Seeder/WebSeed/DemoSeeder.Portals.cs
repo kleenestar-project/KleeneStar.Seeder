@@ -104,6 +104,14 @@ namespace KleeneStar.Seeder
             var partner = Portal("partner-support", "Partner Support", "Support for the integrations of our partners.", "relationship.svg", "Globex Inc");
             partner.Background = PortalBackground(partner.Key);
 
+            // the articles of the service desk answer the questions asked in these two portals; the
+            // workplace portal shows one without a knowledge base
+            if (db.Classes.AsNoTracking().FirstOrDefault(x => x.Workspace.Key == "SD" && x.Name == "Knowledge" && x.Kind == ObjectKind.Document) is { } knowledge)
+            {
+                it.KnowledgeClassIds = [knowledge.Id];
+                partner.KnowledgeClassIds = [knowledge.Id];
+            }
+
             var templates = db.Templates.Where(x => x.ServiceRequest).ToList();
 
             foreach (var template in templates.Where(x => x.ClassId == requests.Id || x.ClassId == incidents.Id))
