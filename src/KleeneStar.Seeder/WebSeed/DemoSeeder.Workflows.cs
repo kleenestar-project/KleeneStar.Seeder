@@ -1,3 +1,4 @@
+using KleeneStar.Core.WebWorkflow.PostFunctions;
 using KleeneStar.Model;
 using KleeneStar.Model.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -158,12 +159,14 @@ namespace KleeneStar.Seeder
                     field.WorkflowId = workflow.Id;
                 }
 
-                var transitions = new (int Source, int Target, string Name)[]
+                // where the outcome is confirmed with the requester, the customer portal asks them
+                var asked = cls.Name is "Ticket" or "ServiceRequest";
+                var transitions = new (int Source, int Target, string Name, string Portal)[]
                 {
-                    (0, 1, lifecycle.Start),
-                    (1, 2, lifecycle.Submit),
-                    (2, 3, lifecycle.Finish),
-                    (2, 1, lifecycle.Return)
+                    (0, 1, lifecycle.Start, null),
+                    (1, 2, lifecycle.Submit, null),
+                    (2, 3, lifecycle.Finish, asked ? PortalAcceptPostFunction.RuleKey : null),
+                    (2, 1, lifecycle.Return, asked ? PortalRejectPostFunction.RuleKey : null)
                 };
 
                 db.Transitions.AddRange(transitions.Select(edge => new Transition
@@ -175,6 +178,7 @@ namespace KleeneStar.Seeder
                     WorkflowId = workflow.Id,
                     SourceId = byName[names[edge.Source]].Id,
                     TargetId = byName[names[edge.Target]].Id,
+                    PostFunctionKeys = edge.Portal is null ? [] : [edge.Portal],
                     ScreenFormId = edge.Target == 3 ? reviewForms.GetValueOrDefault(cls.Id) : null,
                     Created = DateTime.UtcNow,
                     Updated = DateTime.UtcNow
